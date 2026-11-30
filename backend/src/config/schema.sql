@@ -122,4 +122,79 @@ $$ language plpgsql security definer;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
+
+-- v1 additions: reposts, post tags, caption/comment mentions, notifications
+-- These tables are referenced by the backend routes (posts, users,
+-- notifications) but were missing from the original schema, which caused the
+-- feed endpoint (GET /posts) to fail with a relation-not-found error.
+
+-- Reposts of other people's posts
+create table reposts (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references profiles(id) on delete cascade not null,
+  original_post_id uuid references posts(id) on delete cascade not null,
+  created_at timestamptz default now(),
+  unique (user_id, original_post_id)
+);
+
+-- People tagged in a post
+create table post_tags (
+  post_id uuid references posts(id) on delete cascade not null,
+  tagged_user_id uuid references profiles(id) on delete cascade not null,
+  primary key (post_id, tagged_user_id)
+);
+
+-- @-mentions in a post caption
+create table caption_mentions (
+  post_id uuid references posts(id) on delete cascade not null,
+  mentioned_user_id uuid references profiles(id) on delete cascade not null,
+  primary key (post_id, mentioned_user_id)
+);
+
+-- @-mentions in a comment
+create table comment_mentions (
+  comment_id uuid references comments(id) on delete cascade not null,
+  mentioned_user_id uuid references profiles(id) on delete cascade not null,
+  primary key (comment_id, mentioned_user_id)
+);
+
+-- Notifications (likes, comments, mentions, reposts, follows)
+create table notifications (
+  id uuid default gen_random_uuid() primary key,
+  recipient_id uuid references profiles(id) on delete cascade not null,
+  actor_id uuid references profiles(id) on delete cascade not null,
+  type text not null check (type in ('like', 'comment', 'mention', 'repost', 'follow')),
+  post_id uuid references posts(id) on delete cascade,
+  comment_preview text,
+  read boolean default false,
+  created_at timestamptz default now()
+);
+
+-- Indexes for the new tables
+create index idx_reposts_user on reposts(user_id);
+create index idx_reposts_post on reposts(original_post_id);
+create index idx_notifications_recipient on notifications(recipient_id, created_at desc);
+create index idx_post_tags_post on post_tags(post_id);
+create index idx_caption_mentions_post on caption_mentions(post_id);
+create index idx_comment_mentions_comment on comment_mentions(comment_id);
+
+-- RLS on the new tables
+alter table reposts enable row level security;
+alter table post_tags enable row level security;
+alter table caption_mentions enable row level security;
+alter table comment_mentions enable row level security;
+alter table notifications enable row level security;
+
+-- Public reads
+create policy "Public reposts are viewable by everyone" on reposts for select using (true);
+create policy "Public post tags are viewable by everyone" on post_tags for select using (true);
+create policy "Public caption mentions are viewable by everyone" on caption_mentions for select using (true);
+create policy "Public comment mentions are viewable by everyone" on comment_mentions for select using (true);
+
+-- Reposts: only the owner can create or remove their own
+create policy "Users can create their own reposts" on reposts for insert with check (auth.uid() = user_id);
+create policy "Users can remove their own reposts" on reposts for delete using (auth.uid() = user_id);
+
+-- Notifications: only the recipient can read their own
+create policy "Users can view their own notifications" on notifications for select using (auth.uid() = recipient_id);
  

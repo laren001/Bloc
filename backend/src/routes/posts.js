@@ -60,7 +60,7 @@ function buildPostEntry(post, likedPostIds, repostedPostIds) {
   };
 }
 
-// GET /posts - chronological feed. The viewer is always the verified
+// GET /posts — chronological feed. The viewer is now always the verified
 // caller (req.userId), not a spoofable ?viewer_id= query param.
 router.get('/', async (req, res) => {
   const viewer_id = req.userId;
@@ -108,7 +108,7 @@ router.get('/', async (req, res) => {
   res.json(merged);
 });
 
-// POST /posts - the author is always the verified caller (req.userId),
+// POST /posts — the author is always the verified caller (req.userId),
 // not a user_id field the client could set to someone else.
 router.post('/', upload.single('image'), async (req, res) => {
   const user_id = req.userId;

@@ -6,10 +6,10 @@ import { Video, ResizeMode } from 'expo-av';
 import { useTheme } from '../theme/ThemeContext';
 import { typography, spacing } from '../theme/tokens';
 import { useAuth } from '../auth/AuthContext';
-import { authFetch } from '../lib/authFetch';
 import CommentSheet from '../components/CommentSheet';
 import MentionText from '../components/MentionText';
 import LoadingBricks from '../components/LoadingBricks';
+import { authFetch } from '../lib/authFetch';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 const DOUBLE_TAP_DELAY = 280;
@@ -36,9 +36,6 @@ export default function FeedScreen() {
     return heartAnims.current[feedKey];
   };
 
-  // The backend now identifies the viewer from the auth token, so there's
-  // no viewer_id to send. A non-OK response is surfaced as an error
-  // instead of being treated as a list of posts.
   const loadFeed = useCallback(async () => {
     try {
       const res = await authFetch(`${API_URL}/posts`);
@@ -88,11 +85,10 @@ export default function FeedScreen() {
       )
     );
 
-    try {
-      const res = await authFetch(`${API_URL}/posts/${post.id}/like`, {
+        try {
+      await authFetch(`${API_URL}/posts/${post.id}/like`, {
         method: wasLiked ? 'DELETE' : 'POST',
       });
-      if (!res.ok) throw new Error(`Like failed (${res.status})`);
     } catch (err) {
       console.error('Failed to toggle like', err);
       setPosts((prev) =>
@@ -151,10 +147,6 @@ export default function FeedScreen() {
     setPlayingVideos((prev) => ({ ...prev, [feedKey]: !prev[feedKey] }));
   };
 
-  // Single tap on a video toggles play/pause; a second tap within the
-  // delay window counts as a double-tap and likes the post instead. The
-  // single-tap action waits out the delay window so it doesn't fire right
-  // before a double-tap arrives.
   const handleMediaPress = (item) => {
     const feedKey = item.feed_key;
     const now = Date.now();

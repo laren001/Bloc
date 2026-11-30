@@ -4,6 +4,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme/ThemeContext';
 import { useAuth } from '../auth/AuthContext';
 import { supabase } from '../lib/supabase';
+import { authFetch } from '../lib/authFetch';
 import Avatar from '../components/Avatar';
 import LoadingBricks from '../components/LoadingBricks';
 
@@ -22,10 +23,24 @@ function timeAgo(dateString) {
 
 function notificationText(item) {
   const name = item.actor?.display_name || `@${item.actor?.username ?? 'someone'}`;
-  if (item.type === 'follow') return `${name} started following you`;
-  if (item.type === 'like') return `${name} liked your post`;
-  if (item.type === 'comment') return `${name} commented: ${item.comment_preview ?? ''}`;
-  return `${name} did something`;
+  switch (item.type) {
+    case 'follow':
+      return `${name} started following you`;
+    case 'like':
+      return `${name} liked your post`;
+    case 'comment':
+      return `${name} commented: ${item.comment_preview ?? ''}`;
+    case 'mention':
+      return item.comment_preview
+        ? `${name} mentioned you in a comment: ${item.comment_preview}`
+        : `${name} mentioned you in a post`;
+    case 'tag':
+      return `${name} tagged you in a post`;
+    case 'repost':
+      return `${name} reposted your post`;
+    default:
+      return `${name} did something`;
+  }
 }
 
 export default function NotificationsScreen() {
@@ -38,14 +53,12 @@ export default function NotificationsScreen() {
   const loadNotifications = useCallback(async () => {
     if (!user?.id) return;
     try {
-      const res = await fetch(`${API_URL}/notifications/${user.id}`);
+      const res = await authFetch(`${API_URL}/notifications/${user.id}`);
       const data = await res.json();
       setNotifications(data);
 
-      fetch(`${API_URL}/notifications/read`, {
+      authFetch(`${API_URL}/notifications/read`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: user.id }),
       }).catch((err) => console.error('Failed to mark notifications read', err));
     } catch (err) {
       console.error('Failed to load notifications', err);
@@ -60,7 +73,6 @@ export default function NotificationsScreen() {
     }, [loadNotifications])
   );
 
-  // Live updates while this screen is open.
   useEffect(() => {
     if (!user?.id) return;
 
@@ -99,7 +111,7 @@ export default function NotificationsScreen() {
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Text style={{ color: theme.textSecondary, fontSize: scaleFont(14), textAlign: 'center' }}>
-              Nothing yet — likes, comments, and new followers will show up here.
+              Nothing yet — likes, comments, tags, mentions, reposts, and new followers will show up here.
             </Text>
           </View>
         }

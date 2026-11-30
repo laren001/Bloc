@@ -7,6 +7,7 @@ import { Video, ResizeMode } from 'expo-av';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
 import { useAuth } from '../auth/AuthContext';
+import { authFetch } from '../lib/authFetch';
 import Avatar from '../components/Avatar';
 import LoadingBricks from '../components/LoadingBricks';
 
@@ -24,7 +25,7 @@ export default function PostScreen({ navigation }) {
   const [uploading, setUploading] = useState(false);
 
   const [tagModalVisible, setTagModalVisible] = useState(false);
-  const [taggedUsers, setTaggedUsers] = useState([]); // [{ id, username, display_name, avatar_url }]
+  const [taggedUsers, setTaggedUsers] = useState([]);
   const [tagQuery, setTagQuery] = useState('');
   const [tagResults, setTagResults] = useState([]);
   const [tagSearching, setTagSearching] = useState(false);
@@ -76,9 +77,7 @@ export default function PostScreen({ navigation }) {
     setTagSearching(true);
     searchDebounceRef.current = setTimeout(async () => {
       try {
-        const res = await fetch(
-          `${API_URL}/users/search?q=${encodeURIComponent(query.trim())}&viewer_id=${user?.id ?? ''}`
-        );
+        const res = await authFetch(`${API_URL}/users/search?q=${encodeURIComponent(query.trim())}`);
         const data = await res.json();
         setTagResults(Array.isArray(data) ? data : []);
       } catch (err) {
@@ -115,7 +114,6 @@ export default function PostScreen({ navigation }) {
 
     try {
       const formData = new FormData();
-      formData.append('user_id', user.id);
       formData.append('caption', caption);
       formData.append('location', location);
       formData.append('tagged_user_ids', JSON.stringify(taggedUsers.map((p) => p.id)));
@@ -125,7 +123,7 @@ export default function PostScreen({ navigation }) {
         type: mediaAsset.mimeType || (isVideo ? 'video/mp4' : 'image/jpeg'),
       });
 
-      const res = await fetch(`${API_URL}/posts`, {
+      const res = await authFetch(`${API_URL}/posts`, {
         method: 'POST',
         body: formData,
       });
@@ -286,24 +284,13 @@ export default function PostScreen({ navigation }) {
             renderItem={({ item }) => {
               const isSelected = taggedUsers.some((p) => p.id === item.id);
               return (
-                <TouchableOpacity
-                  style={[styles.resultRow, { borderBottomColor: theme.border }]}
-                  onPress={() => toggleTaggedUser(item)}
-                >
+                <TouchableOpacity style={[styles.resultRow, { borderBottomColor: theme.border }]} onPress={() => toggleTaggedUser(item)}>
                   <Avatar avatarUrl={item.avatar_url} displayName={item.display_name} username={item.username} size={40} />
                   <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={{ color: theme.textPrimary, fontWeight: '600', fontSize: 14 }}>
-                      {item.display_name || `@${item.username}`}
-                    </Text>
-                    {item.display_name ? (
-                      <Text style={{ color: theme.textSecondary, fontSize: 12 }}>@{item.username}</Text>
-                    ) : null}
+                    <Text style={{ color: theme.textPrimary, fontWeight: '600', fontSize: 14 }}>{item.display_name || `@${item.username}`}</Text>
+                    {item.display_name ? <Text style={{ color: theme.textSecondary, fontSize: 12 }}>@{item.username}</Text> : null}
                   </View>
-                  <Ionicons
-                    name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
-                    size={22}
-                    color={isSelected ? theme.accent : theme.textSecondary}
-                  />
+                  <Ionicons name={isSelected ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={isSelected ? theme.accent : theme.textSecondary} />
                 </TouchableOpacity>
               );
             }}
@@ -316,40 +303,19 @@ export default function PostScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  topBar: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 16, paddingTop: 54, paddingBottom: 12, borderBottomWidth: 1,
-  },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 54, paddingBottom: 12, borderBottomWidth: 1 },
   topBarTitle: { fontWeight: '700', fontSize: 15 },
   scrollContent: { padding: 16 },
   imageWrapper: { position: 'relative', marginBottom: 16 },
   previewImage: { width: '100%', aspectRatio: 4 / 5, borderRadius: 14, backgroundColor: '#000' },
-  removeButton: {
-    position: 'absolute', top: 10, right: 10, width: 28, height: 28, borderRadius: 14,
-    backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center',
-  },
-  picker: {
-    aspectRatio: 4 / 5, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed',
-    alignItems: 'center', justifyContent: 'center', marginBottom: 16,
-  },
-  tagRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 10,
-    paddingHorizontal: 14, paddingVertical: 12, marginBottom: 12,
-  },
-  captionInput: {
-    borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12,
-    fontSize: 14, minHeight: 80, textAlignVertical: 'top', marginBottom: 12,
-  },
-  locationRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10,
-    paddingHorizontal: 14, paddingVertical: 10,
-  },
+  removeButton: { position: 'absolute', top: 10, right: 10, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' },
+  picker: { aspectRatio: 4 / 5, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  tagRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 12 },
+  captionInput: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, minHeight: 80, textAlignVertical: 'top', marginBottom: 12 },
+  locationRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
   locationInput: { flex: 1, fontSize: 13.5 },
   tagModalContainer: { flex: 1 },
-  tagModalTopBar: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 16, paddingTop: 54, paddingBottom: 12, borderBottomWidth: 1,
-  },
+  tagModalTopBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 54, paddingBottom: 12, borderBottomWidth: 1 },
   selectedChipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingTop: 12 },
   chip: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6 },
   tagSearchInput: { margin: 16, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, fontSize: 14 },

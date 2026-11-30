@@ -6,8 +6,8 @@ import cloudinary from '../config/cloudinary.js';
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
 
-// GET /users/search?q=... - viewer is always the verified caller, so
-// they are automatically excluded from their own search results.
+// GET /users/search?q=... — viewer is always the verified caller, so
+// they're automatically excluded from their own search results.
 router.get('/search', async (req, res) => {
   const { q } = req.query;
   const viewer_id = req.userId;
@@ -147,7 +147,7 @@ router.get('/:id/posts', async (req, res) => {
   res.json(merged);
 });
 
-// POST /users/:id/avatar - a user can only replace their OWN avatar.
+// POST /users/:id/avatar — a user can only replace their OWN avatar.
 router.post('/:id/avatar', upload.single('avatar'), async (req, res) => {
   const { id } = req.params;
 

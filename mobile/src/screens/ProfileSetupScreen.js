@@ -29,8 +29,6 @@ export default function ProfileSetupScreen() {
   const handleFinish = async () => {
     setLoading(true);
     try {
-      // Upload the avatar first (if one was picked). The backend only lets
-      // a user replace their OWN avatar, based on their verified token.
       if (avatarUri && user?.id) {
         const formData = new FormData();
         formData.append('avatar', {
@@ -51,7 +49,7 @@ export default function ProfileSetupScreen() {
       }
 
       await updateProfile({ display_name: displayName, bio });
-      // No manual navigation needed - App.js already shows the main app
+      // No manual navigation needed — App.js already shows the main app
       // once a session exists.
     } catch (err) {
       Alert.alert('Could not save profile', err.message);

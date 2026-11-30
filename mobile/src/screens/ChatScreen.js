@@ -96,7 +96,7 @@ export default function ChatScreen() {
         body: JSON.stringify({ recipient_id: otherUserId, content }),
       });
       const newMessage = await res.json();
-      setMessages((prev) => (prev.some((m) => m.id === newMessage.id) ? prev : [...prev, newMessage]));
+      setMessages((prev) => [...prev, newMessage]);
     } catch (err) {
       console.error('Failed to send message', err);
     } finally {
@@ -104,7 +104,6 @@ export default function ChatScreen() {
     }
   };
 
-  // Picking media just stages it for preview — nothing is sent yet.
   const pickMedia = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
@@ -126,8 +125,6 @@ export default function ChatScreen() {
     setPendingMedia(null);
   };
 
-  // Sends the staged media (plus whatever's in the text box as an
-  // optional caption), then clears both.
   const confirmSendMedia = async () => {
     if (!pendingMedia || !user?.id || !otherUserId) return;
     setSending(true);

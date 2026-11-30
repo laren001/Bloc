@@ -1,20 +1,30 @@
 import React, { useEffect } from 'react';
-import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
+import {
+  NavigationContainer,
+  DefaultTheme,
+  DarkTheme,
+} from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
-import { View, Text, Platform, StyleSheet, ScrollView } from 'react-native';
+import {
+  View,
+  Text,
+  Platform,
+  StyleSheet,
+  ScrollView,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path, Circle } from 'react-native-svg';
 
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { AuthProvider, useAuth } from './src/auth/AuthContext';
 import { supabase } from './src/lib/supabase';
+import { authFetch } from './src/lib/authFetch';
 import AuthNavigator from './src/navigation/AuthNavigator';
 import HomeScreen from './src/screens/HomeScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
-import PostScreen from './src/screens/PostScreen';
 import DMInboxScreen from './src/screens/DMInboxScreen';
 import ChatScreen from './src/screens/ChatScreen';
 import NotificationsScreen from './src/screens/NotificationsScreen';
@@ -50,72 +60,120 @@ const TAB_LABELS = {
 function useGlobalScrollbarStyle() {
   useEffect(() => {
     if (Platform.OS !== 'web') return;
+
     const styleId = 'bloc-scrollbar-style';
+
     if (document.getElementById(styleId)) return;
 
     const style = document.createElement('style');
     style.id = styleId;
+
     style.textContent = `
       * {
         scrollbar-width: none;
       }
+
       *::-webkit-scrollbar {
         display: none;
         width: 0;
         height: 0;
       }
+
       .bloc-scrollbar {
         scrollbar-width: thin;
         scrollbar-color: #000000 transparent;
       }
+
       .bloc-scrollbar::-webkit-scrollbar {
         display: block;
         width: 6px;
-        background: transparent;
       }
+
       .bloc-scrollbar::-webkit-scrollbar-thumb {
         background-color: #000000;
         border-radius: 3px;
       }
     `;
+
     document.head.appendChild(style);
   }, []);
 }
 
 function DMIcon({ size = 24, color }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" fill="none">
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 100 100"
+      fill="none"
+    >
       <Path
-        d="M 50 12
-           C 74 12 92 28 92 49
-           C 92 70 74 86 50 86
-           C 43 86 36.5 84.7 31 82.3
-           C 25 88 17 90 10 90
-           C 15 84 18 77.5 18.5 71.5
-           C 12 64.5 8 57 8 49
-           C 8 28 26 12 50 12 Z"
+        d="
+          M 50 12
+          C 74 12 92 28 92 49
+          C 92 70 74 86 50 86
+          C 43 86 36.5 84.7 31 82.3
+          C 25 88 17 90 10 90
+          C 15 84 18 77.5 18.5 71.5
+          C 12 64.5 8 57 8 49
+          C 8 28 26 12 50 12 Z
+        "
         fill={color}
       />
-      <Circle cx="34" cy="49" r="5.5" fill={color === ACTIVE_ICON ? ACTIVE_BG : 'white'} />
-      <Circle cx="50" cy="49" r="5.5" fill={color === ACTIVE_ICON ? ACTIVE_BG : 'white'} />
-      <Circle cx="66" cy="49" r="5.5" fill={color === ACTIVE_ICON ? ACTIVE_BG : 'white'} />
+
+      <Circle
+        cx="34"
+        cy="49"
+        r="5.5"
+        fill={color === ACTIVE_ICON ? ACTIVE_BG : 'white'}
+      />
+
+      <Circle
+        cx="50"
+        cy="49"
+        r="5.5"
+        fill={color === ACTIVE_ICON ? ACTIVE_BG : 'white'}
+      />
+
+      <Circle
+        cx="66"
+        cy="49"
+        r="5.5"
+        fill={color === ACTIVE_ICON ? ACTIVE_BG : 'white'}
+      />
     </Svg>
   );
 }
 
 function PlaceholderScreen({ label, scrollable }) {
   const { theme } = useTheme();
+
   const content = (
-    <View style={{ flex: 1, minHeight: 600, backgroundColor: theme.background, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: theme.textSecondary }}>{label} — coming soon</Text>
+    <View
+      style={{
+        flex: 1,
+        minHeight: 600,
+        backgroundColor: theme.background,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Text style={{ color: theme.textSecondary }}>
+        {label} — coming soon
+      </Text>
     </View>
   );
 
   if (scrollable) {
     return (
       <ScrollView
-        style={{ flex: 1, backgroundColor: theme.background }}
-        {...(Platform.OS === 'web' ? { className: 'bloc-scrollbar' } : {})}
+        style={{
+          flex: 1,
+          backgroundColor: theme.background,
+        }}
+        {...(Platform.OS === 'web'
+          ? { className: 'bloc-scrollbar' }
+          : {})}
       >
         {content}
       </ScrollView>
@@ -145,14 +203,14 @@ function NotificationDot({ theme }) {
 
 function ProfileIcon({ color, size }) {
   const { profile } = useAuth();
-  const dim = (size ?? 22) * 1.15;
+  const dimension = (size ?? 22) * 1.15;
 
   return (
     <Avatar
       avatarUrl={profile?.avatar_url}
       displayName={profile?.display_name}
       username={profile?.username}
-      size={dim}
+      size={dimension}
       borderWidth={color === ACTIVE_ICON ? 2 : 0}
       borderColor={ACTIVE_ICON}
     />
@@ -161,49 +219,104 @@ function ProfileIcon({ color, size }) {
 
 function TabPill({ focused, label, children }) {
   return (
-    <View style={[pillStyles.button, focused && pillStyles.activeButton]}>
+    <View
+      style={[
+        pillStyles.button,
+        focused && pillStyles.activeButton,
+      ]}
+    >
       {children}
-      <Text style={[pillStyles.labelText, focused && pillStyles.activeText]}>{label}</Text>
+
+      <Text
+        style={[
+          pillStyles.labelText,
+          focused && pillStyles.activeText,
+        ]}
+      >
+        {label}
+      </Text>
     </View>
   );
 }
 
 function HomeStack() {
   return (
-    <HomeStackNav.Navigator screenOptions={{ headerShown: false }}>
-      <HomeStackNav.Screen name="FeedHome" component={HomeScreen} />
-      <HomeStackNav.Screen name="UserProfile" component={ProfileScreen} />
+    <HomeStackNav.Navigator
+      screenOptions={{ headerShown: false }}
+    >
+      <HomeStackNav.Screen
+        name="FeedHome"
+        component={HomeScreen}
+      />
+
+      <HomeStackNav.Screen
+        name="UserProfile"
+        component={ProfileScreen}
+      />
     </HomeStackNav.Navigator>
   );
 }
 
 function ProfileStack() {
   return (
-    <ProfileStackNav.Navigator screenOptions={{ headerShown: false }}>
-      <ProfileStackNav.Screen name="MyProfile" component={ProfileScreen} />
-      <ProfileStackNav.Screen name="AccountSettings" component={SettingsScreen} />
-      <ProfileStackNav.Screen name="UserProfile" component={ProfileScreen} />
+    <ProfileStackNav.Navigator
+      screenOptions={{ headerShown: false }}
+    >
+      <ProfileStackNav.Screen
+        name="MyProfile"
+        component={ProfileScreen}
+      />
+
+      <ProfileStackNav.Screen
+        name="AccountSettings"
+        component={SettingsScreen}
+      />
+
+      <ProfileStackNav.Screen
+        name="UserProfile"
+        component={ProfileScreen}
+      />
     </ProfileStackNav.Navigator>
   );
 }
 
 function DMStack() {
   return (
-    <DMStackNav.Navigator screenOptions={{ headerShown: false }}>
-      <DMStackNav.Screen name="Inbox" component={DMInboxScreen} />
-      <DMStackNav.Screen name="Chat" component={ChatScreen} />
-      <DMStackNav.Screen name="UserProfile" component={ProfileScreen} />
+    <DMStackNav.Navigator
+      screenOptions={{ headerShown: false }}
+    >
+      <DMStackNav.Screen
+        name="Inbox"
+        component={DMInboxScreen}
+      />
+
+      <DMStackNav.Screen
+        name="Chat"
+        component={ChatScreen}
+      />
+
+      <DMStackNav.Screen
+        name="UserProfile"
+        component={ProfileScreen}
+      />
     </DMStackNav.Navigator>
   );
 }
 
-// Notifications tab is also a stack, so tapping a notification can push
-// into the actor's profile the same way the other tabs do.
 function NotificationsStack() {
   return (
-    <NotificationsStackNav.Navigator screenOptions={{ headerShown: false }}>
-      <NotificationsStackNav.Screen name="NotificationsHome" component={NotificationsScreen} />
-      <NotificationsStackNav.Screen name="UserProfile" component={ProfileScreen} />
+    <NotificationsStackNav.Navigator
+      screenOptions={{ headerShown: false }}
+    >
+      <NotificationsStackNav.Screen
+        name="NotificationsHome"
+        component={NotificationsScreen}
+      />
+
+      <NotificationsStackNav.Screen
+        name="UserProfile"
+        component={ProfileScreen}
+      />
     </NotificationsStackNav.Navigator>
   );
 }
@@ -211,39 +324,65 @@ function NotificationsStack() {
 function MainTabs() {
   const { theme } = useTheme();
   const { user } = useAuth();
+
   useGlobalScrollbarStyle();
 
-  const [unread, setUnread] = React.useState({ notifications: false, dm: false });
+  const [unread, setUnread] = React.useState({
+    notifications: false,
+    dm: false,
+  });
 
-  // Check for anything already unread on load, then stay live via Realtime
-  // for the rest of the session.
   useEffect(() => {
     if (!user?.id) return;
 
     const checkInitialUnread = async () => {
       try {
         const [notifRes, inboxRes] = await Promise.all([
-          fetch(`${API_URL}/notifications/${user.id}`),
-          fetch(`${API_URL}/messages/${user.id}`),
+          authFetch(`${API_URL}/notifications/${user.id}`),
+          authFetch(`${API_URL}/messages/${user.id}`),
         ]);
+
         const notifs = await notifRes.json();
         const inbox = await inboxRes.json();
-        const hasUnreadNotifs = Array.isArray(notifs) && notifs.some((n) => !n.read);
-        const hasUnreadDMs = Array.isArray(inbox) && inbox.some((c) => c.unread_count > 0);
-        setUnread({ notifications: hasUnreadNotifs, dm: hasUnreadDMs });
-      } catch (err) {
-        console.error('Failed to check initial unread state', err);
+
+        const hasUnreadNotifications =
+          Array.isArray(notifs) &&
+          notifs.some((notification) => !notification.read);
+
+        const hasUnreadMessages =
+          Array.isArray(inbox) &&
+          inbox.some((conversation) => conversation.unread_count > 0);
+
+        setUnread({
+          notifications: hasUnreadNotifications,
+          dm: hasUnreadMessages,
+        });
+      } catch (error) {
+        console.error(
+          'Failed to check initial unread state',
+          error
+        );
       }
     };
 
     checkInitialUnread();
 
-    const notifChannel = supabase
+    const notificationChannel = supabase
       .channel(`tab-notifications:${user.id}`)
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${user.id}` },
-        () => setUnread((u) => ({ ...u, notifications: true }))
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'notifications',
+          filter: `recipient_id=eq.${user.id}`,
+        },
+        () => {
+          setUnread((current) => ({
+            ...current,
+            notifications: true,
+          }));
+        }
       )
       .subscribe();
 
@@ -251,17 +390,24 @@ function MainTabs() {
       .channel(`tab-dm:${user.id}`)
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'messages' },
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'messages',
+        },
         (payload) => {
           if (payload.new.recipient_id === user.id) {
-            setUnread((u) => ({ ...u, dm: true }));
+            setUnread((current) => ({
+              ...current,
+              dm: true,
+            }));
           }
         }
       )
       .subscribe();
 
     return () => {
-      supabase.removeChannel(notifChannel);
+      supabase.removeChannel(notificationChannel);
       supabase.removeChannel(dmChannel);
     };
   }, [user?.id]);
@@ -271,34 +417,63 @@ function MainTabs() {
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarShowLabel: false,
+
         tabBarStyle: {
           backgroundColor: theme.background,
           borderTopColor: theme.border,
           height: 64,
           paddingTop: 8,
         },
+
         tabBarIcon: ({ focused, size }) => {
-          const iconColor = focused ? ACTIVE_ICON : INACTIVE_ICON;
+          const iconColor = focused
+            ? ACTIVE_ICON
+            : INACTIVE_ICON;
+
           const label = TAB_LABELS[route.name];
 
           let icon;
+
           if (route.name === 'DM') {
-            icon = <DMIcon color={iconColor} size={size ?? 22} />;
+            icon = (
+              <DMIcon
+                color={iconColor}
+                size={size ?? 22}
+              />
+            );
           } else if (route.name === 'Profile') {
-            icon = <ProfileIcon color={iconColor} size={size ?? 22} />;
+            icon = (
+              <ProfileIcon
+                color={iconColor}
+                size={size ?? 22}
+              />
+            );
           } else {
-            icon = <Ionicons name={TAB_ICONS[route.name]} size={size ?? 22} color={iconColor} />;
+            icon = (
+              <Ionicons
+                name={TAB_ICONS[route.name]}
+                size={size ?? 22}
+                color={iconColor}
+              />
+            );
           }
 
           const showDot =
-            (route.name === 'Notifications' && unread.notifications) ||
+            (route.name === 'Notifications' &&
+              unread.notifications) ||
             (route.name === 'DM' && unread.dm);
 
           return (
-            <TabPill focused={focused} label={label}>
+            <TabPill
+              focused={focused}
+              label={label}
+            >
               <View>
                 {icon}
-                {showDot && <NotificationDot theme={theme} />}
+
+                {showDot && (
+                  <NotificationDot theme={theme} />
+                )}
               </View>
             </TabPill>
           );
@@ -307,18 +482,45 @@ function MainTabs() {
       screenListeners={({ route }) => ({
         tabPress: () => {
           if (route.name === 'Notifications') {
-            setUnread((u) => ({ ...u, notifications: false }));
+            setUnread((current) => ({
+              ...current,
+              notifications: false,
+            }));
           } else if (route.name === 'DM') {
-            setUnread((u) => ({ ...u, dm: false }));
+            setUnread((current) => ({
+              ...current,
+              dm: false,
+            }));
           }
         },
       })}
     >
-      <Tab.Screen name="Home" component={HomeStack} />
-      <Tab.Screen name="Search" children={() => <PlaceholderScreen label="Search" />} />
-      <Tab.Screen name="DM" component={DMStack} />
-      <Tab.Screen name="Notifications" component={NotificationsStack} />
-      <Tab.Screen name="Profile" component={ProfileStack} />
+      <Tab.Screen
+        name="Home"
+        component={HomeStack}
+      />
+
+      <Tab.Screen
+        name="Search"
+        children={() => (
+          <PlaceholderScreen label="Search" />
+        )}
+      />
+
+      <Tab.Screen
+        name="DM"
+        component={DMStack}
+      />
+
+      <Tab.Screen
+        name="Notifications"
+        component={NotificationsStack}
+      />
+
+      <Tab.Screen
+        name="Profile"
+        component={ProfileStack}
+      />
     </Tab.Navigator>
   );
 }
@@ -328,9 +530,15 @@ function AppNavigator() {
   const { session, loading } = useAuth();
 
   const navTheme = {
-    ...(theme.mode === 'dark' ? DarkTheme : DefaultTheme),
+    ...(theme.mode === 'dark'
+      ? DarkTheme
+      : DefaultTheme),
+
     colors: {
-      ...(theme.mode === 'dark' ? DarkTheme.colors : DefaultTheme.colors),
+      ...(theme.mode === 'dark'
+        ? DarkTheme.colors
+        : DefaultTheme.colors),
+
       background: theme.background,
       card: theme.surface,
       text: theme.textPrimary,
@@ -345,8 +553,19 @@ function AppNavigator() {
 
   return (
     <NavigationContainer theme={navTheme}>
-      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
-      {session ? <MainTabs /> : <AuthNavigator />}
+      <StatusBar
+        style={
+          theme.mode === 'dark'
+            ? 'light'
+            : 'dark'
+        }
+      />
+
+      {session ? (
+        <MainTabs />
+      ) : (
+        <AuthNavigator />
+      )}
     </NavigationContainer>
   );
 }
@@ -359,8 +578,25 @@ function WebPhoneFrame({ children }) {
   }
 
   return (
-    <View style={[webStyles.backdrop, { backgroundColor: theme.mode === 'dark' ? '#000' : '#e5e5e5' }]}>
-      <View style={[webStyles.phone, { backgroundColor: theme.background }]}>
+    <View
+      style={[
+        webStyles.backdrop,
+        {
+          backgroundColor:
+            theme.mode === 'dark'
+              ? '#000'
+              : '#e5e5e5',
+        },
+      ]}
+    >
+      <View
+        style={[
+          webStyles.phone,
+          {
+            backgroundColor: theme.background,
+          },
+        ]}
+      >
         {children}
       </View>
     </View>
@@ -374,6 +610,7 @@ const webStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+
   phone: {
     width: '100%',
     maxWidth: 430,
@@ -381,7 +618,7 @@ const webStyles = StyleSheet.create({
     maxHeight: 932,
     overflow: 'hidden',
     borderRadius: 24,
-    boxShadow: '0 0 40px rgba(0,0,0,0.35)',
+    boxShadow: '0 0 40px rgba(0, 0, 0, 0.35)',
   },
 });
 
@@ -394,15 +631,18 @@ const pillStyles = StyleSheet.create({
     borderRadius: 25,
     backgroundColor: 'transparent',
   },
+
   activeButton: {
     backgroundColor: '#CC5500',
   },
+
   labelText: {
     color: '#888888',
     fontWeight: '600',
     marginLeft: 6,
     fontSize: 11,
   },
+
   activeText: {
     color: '#FFFFFF',
     fontWeight: 'bold',
