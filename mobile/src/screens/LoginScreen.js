@@ -66,6 +66,12 @@ export default function LoginScreen({ navigation }) {
           Sign up
         </Text>
       </View>
+
+      <View style={styles.footer}>
+        <Text style={{ color: theme.accent, fontSize: 13, fontWeight: '700' }} onPress={() => navigation.navigate('ForgotPassword')}>
+          Forgot your password?
+        </Text>
+      </View>
     </KeyboardAvoidingView>
   );
 }

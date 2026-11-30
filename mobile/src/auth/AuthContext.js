@@ -144,6 +144,18 @@ export function AuthProvider({ children }) {
     return data;
   }
 
+  // Sends a password-reset link to the given email. The link opens the app via
+  // its deep-link scheme (see app.json) and lands on the ResetPassword screen.
+  // Requires SMTP to be configured in Supabase (Authentication → Settings) and
+  // the redirect URL to be listed under Authentication → URL Configuration.
+  async function resetPassword(email) {
+    const redirectTo = `${process.env.EXPO_PUBLIC_SCHEME ?? 'bloc'}://reset-password`;
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo,
+    });
+    if (error) throw error;
+  }
+
   const value = {
     session,
     user: session?.user ?? null,
@@ -157,6 +169,7 @@ export function AuthProvider({ children }) {
     updateDisplayName,
     updateEmail,
     updatePassword,
+    resetPassword,
     DISPLAY_NAME_COOLDOWN_MS,
     USERNAME_COOLDOWN_MS,
   };
