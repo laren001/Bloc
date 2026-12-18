@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+﻿import React, { useEffect, useState, useCallback } from 'react';
 import {
   View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet,
   KeyboardAvoidingView, Platform,
@@ -25,7 +25,7 @@ export default function CommentSheet({ post, onClose, onCommentAdded }) {
     try {
       const res = await authFetch(`${API_URL}/posts/${post.id}/comments`);
       const data = await res.json();
-      setComments(Array.isArray(data) ? data : []);
+      setComments(data);
     } catch (err) {
       console.error('Failed to load comments', err);
     } finally {

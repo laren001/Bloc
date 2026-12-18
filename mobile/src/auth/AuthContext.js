@@ -55,21 +55,123 @@ export function AuthProvider({ children }) {
     if (!error) setProfile(data);
   }
 
+  // Returns true if the username is free, false if it's already taken.
+  // Debounced by the caller so we don't hit Supabase on every keystroke.
+  async function checkUsernameAvailable(username) {
+    if (!USERNAME_PATTERN.test(username)) return false;
+    const { data: existing, error } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('username', username)
+      .maybeSingle();
+    if (error) return false;
+    return !existing;
+  }
+
   async function signUp({ email, password, username }) {
     if (!USERNAME_PATTERN.test(username)) {
       throw new Error('Usernames can only contain letters and numbers.');
     }
 
+    // Pre-check: no two accounts can share the same username. The profiles
+    // table has a UNIQUE constraint on username as a backstop, but catching
+    // it here gives a friendly message and avoids creating an orphan auth
+    // user whose profile insert then fails.
+    const { data: existing } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('username', username)
+      .maybeSingle();
+    if (existing) {
+      throw new Error('Username is already taken. Please choose another.');
+    }
+
     const { data, error } = await supabase.auth.signUp({ email, password });
-    if (error) throw error;
+    if (error) {
+      // Supabase enforces unique email at the auth level — surface a clear
+      // message instead of a raw auth error when the email is already registered.
+      if (error.message && /already (registered|exists)/i.test(error.message)) {
+        throw new Error('An account with this email already exists.');
+      }
+      throw error;
+    }
 
     if (data.user) {
       const { error: profileError } = await supabase
         .from('profiles')
         .insert({ id: data.user.id, username });
-      if (profileError) throw profileError;
+      if (profileError) {
+        // Backstop: username race condition or other constraint violation.
+        if (profileError.code === '23505') {
+          throw new Error('Username is already taken. Please choose another.');
+        }
+        throw profileError;
+      }
     }
 
+    return data;
+  }
+
+  // Phone authentication — sends an OTP via SMS. Requires an SMS provider
+  // (e.g. Twilio) configured in Supabase → Authentication → Settings → SMS Provider.
+  async function sendPhoneOtp(phone) {
+    const { error } = await supabase.auth.signInWithOtp({ phone });
+    if (error) throw error;
+  }
+
+  async function verifyPhoneOtp({ phone, token }) {
+    const { data, error } = await supabase.auth.verifyOtp({ phone, token, type: 'sms' });
+    if (error) throw error;
+    return data;
+  }
+
+  // Sign up with phone number. Pre-checks username/phone uniqueness, sends an
+  // OTP, and returns the pending credentials so the caller can verify the OTP
+  // and create the profile in a follow-up step.
+  async function signUpWithPhone({ phone, password, username }) {
+    if (!USERNAME_PATTERN.test(username)) {
+      throw new Error('Usernames can only contain letters and numbers.');
+    }
+
+    const { data: existing } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('username', username)
+      .maybeSingle();
+    if (existing) {
+      throw new Error('Username is already taken. Please choose another.');
+    }
+
+    const { data: existingPhone } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('phone', phone)
+      .maybeSingle();
+    if (existingPhone) {
+      throw new Error('Phone number is already registered.');
+    }
+
+    const { error } = await supabase.auth.signInWithOtp({ phone });
+    if (error) throw error;
+
+    return { phone, password, username };
+  }
+
+  // Create a profile after phone OTP verification (phone sign-up flow).
+  // Password lives in Supabase Auth, not in profiles.
+  async function createProfileWithPhone({ id, phone, username }) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .insert({ id, username, phone })
+      .select()
+      .single();
+    if (error) {
+      if (error.code === '23505') {
+        throw new Error('Username or phone number is already taken.');
+      }
+      throw error;
+    }
+    setProfile(data);
     return data;
   }
 
@@ -172,6 +274,11 @@ export function AuthProvider({ children }) {
     resetPassword,
     DISPLAY_NAME_COOLDOWN_MS,
     USERNAME_COOLDOWN_MS,
+    checkUsernameAvailable,
+    sendPhoneOtp,
+    verifyPhoneOtp,
+    signUpWithPhone,
+    createProfileWithPhone,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

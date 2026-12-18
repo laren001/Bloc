@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
 import { useAuth } from '../auth/AuthContext';
+import { authFetch } from '../lib/authFetch';
 import LoadingBricks from './LoadingBricks';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
@@ -51,9 +52,8 @@ export default function CreateStoryScreen({ onClose, onPublished }) {
         type: imageAsset.mimeType || 'image/jpeg',
       });
 
-      const res = await fetch(`${API_URL}/stories`, {
+      const res = await authFetch(`${API_URL}/stories`, {
         method: 'POST',
-        headers: { 'Content-Type': 'multipart/form-data' },
         body: formData,
       });
 

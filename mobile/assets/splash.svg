@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#14251C"/>
+  <circle cx="512" cy="420" r="200" fill="#C9622A"/>
+  <path d="M 512 220 C 370 220 260 330 260 472 C 260 614 370 724 512 724 C 654 724 764 614 764 472 C 764 330 654 220 512 220 Z" fill="#F5F3EF" stroke="#C9622A" stroke-width="24" stroke-linecap="round"/>
+  <circle cx="512" cy="472" r="36" fill="#C9622A"/>
+  <text x="512" y="780" font-family="Georgia, serif" font-size="42" font-weight="bold" fill="#F5F3EF" text-anchor="middle">Bloc</text>
+  <text x="512" y="830" font-family="Georgia, serif" font-size="20" fill="#E8B39A" text-anchor="middle">Visual-first social for campus culture</text>
+</svg>

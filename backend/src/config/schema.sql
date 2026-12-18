@@ -6,6 +6,7 @@
 create table if not existsprofiles (
   id uuid references auth.users on delete cascade primary key,
   username text unique not null,
+  phone text unique,
   display_name text,
   avatar_url text,
   bio text,
@@ -126,10 +127,11 @@ create policy "Users can send messages" on messages for insert with check (auth.
 create function public.handle_new_user()
 returns trigger as $$
 begin
-  insert into public.profiles (id, username)
+  insert into public.profiles (id, username, phone)
   values (
     new.id,
-    coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1))
+    coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1)),
+    new.raw_user_meta_data->>'phone'
   );
   return new;
 end;
@@ -186,8 +188,22 @@ create table if not existsnotifications (
   created_at timestamptz default now()
 );
 
+-- Post views — tracks watch time for algorithmic feed (TikTok-style learning)
+create table if not existspost_views (
+  id uuid default gen_random_uuid() primary key,
+  viewer_id uuid references profiles(id) on delete cascade not null,
+  post_id uuid references posts(id) on delete cascade not null,
+  watched_seconds integer default 0,
+  duration_seconds integer default 0,
+  completed boolean default false,
+  created_at timestamptz default now(),
+  unique (viewer_id, post_id)
+);
+
 -- Indexes for the new tables
 create index if not existsidx_reposts_user on reposts(user_id);
+create index if not existsidx_post_views_viewer on post_views(viewer_id, created_at desc);
+create index if not existsidx_post_views_post on post_views(post_id);
 create index if not existsidx_reposts_post on reposts(original_post_id);
 create index if not existsidx_notifications_recipient on notifications(recipient_id, created_at desc);
 create index if not existsidx_post_tags_post on post_tags(post_id);
@@ -220,4 +236,12 @@ create policy "Users can remove their own reposts" on reposts for delete using (
 -- Notifications: only the recipient can read their own
 drop policy if exists "Users can view their own notifications" on notifications;
 create policy "Users can view their own notifications" on notifications for select using (auth.uid() = recipient_id);
+
+-- Post views: only the viewer can insert their own; public can read
+drop policy if exists "Public post views are viewable by everyone" on post_views;
+create policy "Public post views are viewable by everyone" on post_views for select using (true);
+drop policy if exists "Users can insert their own post views" on post_views;
+create policy "Users can insert their own post views" on post_views for insert with check (auth.uid() = viewer_id);
+drop policy if exists "Users can update their own post views" on post_views;
+create policy "Users can update their own post views" on post_views for update using (auth.uid() = viewer_id);
  

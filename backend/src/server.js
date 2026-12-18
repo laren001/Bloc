@@ -25,12 +25,7 @@ app.use('/messages', requireAuth, messagesRouter);
 app.use('/users', requireAuth, usersRouter);
 app.use('/notifications', requireAuth, notificationsRouter);
 
-// NOT YET COVERED: stories.js and its mobile screens (StoriesBar,
-// CreateStoryScreen, StoryViewer, HomeScreen) were never reviewed in this
-// pass - wrapping this route without also updating those screens to send
-// an auth header would break Stories outright. Left unauthenticated
-// intentionally until that is done as its own follow-up.
-app.use('/stories', storiesRouter);
+app.use('/stories', requireAuth, storiesRouter);
 
 const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => console.log(`Bloc API running on port ${PORT}`));

@@ -1,5 +1,7 @@
 ﻿import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { View, Text, FlatList, Image, TouchableOpacity, StyleSheet, RefreshControl, Modal, Animated, Pressable } from 'react-native';
+import {
+  View, Text, FlatList, Image, TouchableOpacity, StyleSheet, RefreshControl, Modal, Animated, Pressable, Platform,
+} from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Video, ResizeMode } from 'expo-av';
@@ -13,6 +15,7 @@ import { authFetch } from '../lib/authFetch';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 const DOUBLE_TAP_DELAY = 280;
+const VIEW_DEBOUNCE_MS = 1000; // only send a view event once per second per post
 
 export default function FeedScreen() {
   const { theme, scaleFont } = useTheme();
@@ -24,10 +27,16 @@ export default function FeedScreen() {
   const [error, setError] = useState(null);
   const [activeComments, setActiveComments] = useState(null);
   const [playingVideos, setPlayingVideos] = useState({});
+  // 'for_you' = algorithmic (TikTok-style), 'recent' = reverse-chronological
+  const [feedMode, setFeedMode] = useState('for_you');
 
   const lastTapRef = useRef({});
   const tapTimeoutRef = useRef({});
   const heartAnims = useRef({});
+  // Track which posts we've already sent a view event for, to avoid spamming
+  const viewSentRef = useRef(new Set());
+  // Track when each post came into view (for watch-time calculation)
+  const viewStartTimeRef = useRef({});
 
   const getHeartAnim = (feedKey) => {
     if (!heartAnims.current[feedKey]) {
@@ -38,7 +47,8 @@ export default function FeedScreen() {
 
   const loadFeed = useCallback(async () => {
     try {
-      const res = await authFetch(`${API_URL}/posts`);
+      setError(null);
+      const res = await authFetch(`${API_URL}/posts?feed=${feedMode}`);
       const data = await res.json();
 
       if (!res.ok) {
@@ -46,14 +56,13 @@ export default function FeedScreen() {
       }
 
       setPosts(Array.isArray(data) ? data : []);
-      setError(null);
     } catch (err) {
       console.error('Failed to load feed', err);
       setError(err.message || 'Something went wrong');
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.id, feedMode]);
 
   useEffect(() => {
     loadFeed();
@@ -71,8 +80,63 @@ export default function FeedScreen() {
     setRefreshing(false);
   };
 
-  // Likes act on the underlying post id, so every feed entry for the same
-  // post (its own row, plus anyone's repost of it) updates together.
+  // ---- View tracking for algorithmic feed ----
+
+  /**
+   * Called by FlatList's onViewableItemsChanged. When a post becomes visible,
+   * record the start time. When it leaves the viewport, send a view event
+   * with watch time to the backend.
+   */
+  const onViewableItemsChanged = useCallback((info) => {
+    const now = Date.now();
+
+    // Items that just became visible
+    for (const item of info.viewableItems) {
+      const { feed_key } = item.item;
+      if (!viewStartTimeRef.current[feed_key]) {
+        viewStartTimeRef.current[feed_key] = now;
+      }
+    }
+
+    // Items that just left the viewport -> send view event
+    for (const item of info.changed) {
+      if (item.itemViewable === false && item.isViewable === false) {
+        const { feed_key, item: post } = item;
+        const start = viewStartTimeRef.current[feed_key];
+        if (start) {
+          const watchedSeconds = Math.max(0, Math.floor((now - start) / 1000));
+          delete viewStartTimeRef.current[feed_key];
+
+          // Debounce: only send one view event per post per second
+          if (!viewSentRef.current.has(feed_key)) {
+            viewSentRef.current.add(feed_key);
+            sendViewEvent(post.id, watchedSeconds, post.media_type === 'video' ? 0 : watchedSeconds);
+            setTimeout(() => viewSentRef.current.delete(feed_key), VIEW_DEBOUNCE_MS);
+          }
+        }
+      }
+    }
+  }, []);
+
+  const sendViewEvent = async (postId, watchedSeconds, durationSeconds) => {
+    if (!user) return;
+    try {
+      await authFetch(`${API_URL}/posts/${postId}/view`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          watched_seconds: watchedSeconds,
+          duration_seconds: durationSeconds,
+          completed: watchedSeconds > 0 && durationSeconds > 0 && watchedSeconds >= durationSeconds,
+        }),
+      });
+    } catch (err) {
+      console.error('Failed to send view event', err);
+    }
+  };
+
+  // ---- Likes / reposts / comments ----
+
   const toggleLike = async (post) => {
     if (!user) return;
 
@@ -85,7 +149,7 @@ export default function FeedScreen() {
       )
     );
 
-        try {
+    try {
       await authFetch(`${API_URL}/posts/${post.id}/like`, {
         method: wasLiked ? 'DELETE' : 'POST',
       });
@@ -118,8 +182,6 @@ export default function FeedScreen() {
         method: wasReposted ? 'DELETE' : 'POST',
       });
       if (!res.ok && res.status !== 409) throw new Error('Repost failed');
-      // A fresh load picks up the new repost as its own feed entry
-      // (or removes it), so the timeline reflects it immediately.
       loadFeed();
     } catch (err) {
       console.error('Failed to toggle repost', err);
@@ -136,10 +198,11 @@ export default function FeedScreen() {
   const playHeartBurst = (feedKey) => {
     const anim = getHeartAnim(feedKey);
     anim.setValue(0);
+    const useNative = Platform.OS !== 'web';
     Animated.sequence([
-      Animated.spring(anim, { toValue: 1, friction: 4, useNativeDriver: true }),
+      Animated.spring(anim, { toValue: 1, friction: 4, useNativeDriver: useNative }),
       Animated.delay(400),
-      Animated.timing(anim, { toValue: 0, duration: 200, useNativeDriver: true }),
+      Animated.timing(anim, { toValue: 0, duration: 200, useNativeDriver: useNative }),
     ]).start();
   };
 
@@ -324,12 +387,70 @@ export default function FeedScreen() {
     );
   };
 
+  const listEmptyComponent = (
+    <View style={styles.emptyState}>
+      {error ? (
+        <>
+          <Text style={{ color: theme.textPrimary, fontSize: scaleFont(15), fontWeight: '700', textAlign: 'center' }}>
+            Couldn't load the feed
+          </Text>
+          <Text style={{ color: theme.textSecondary, fontSize: scaleFont(12.5), textAlign: 'center', marginTop: 6 }}>
+            {error}
+          </Text>
+          <TouchableOpacity
+            onPress={onRefresh}
+            style={[styles.retryButton, { borderColor: theme.border }]}
+          >
+            <Text style={{ color: theme.textPrimary, fontWeight: '700', fontSize: scaleFont(13.5) }}>Try again</Text>
+          </TouchableOpacity>
+        </>
+      ) : (
+        <Text style={{ color: theme.textSecondary, fontSize: scaleFont(14), textAlign: 'center' }}>
+          No posts yet — be the first to post.
+        </Text>
+      )}
+    </View>
+  );
+
   if (loading) {
     return <LoadingBricks />;
   }
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
+      {/* Feed mode toggle bar */}
+      <View
+        style={[
+          styles.toggleBar,
+          { borderBottomColor: theme.border, backgroundColor: theme.surface },
+        ]}
+      >
+        <TouchableOpacity
+          onPress={() => setFeedMode('recent')}
+          style={[
+            styles.toggleButton,
+            feedMode === 'recent' && styles.toggleActive,
+            { borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.toggleText, feedMode === 'recent' && styles.toggleTextActive, { color: feedMode === 'recent' ? '#FFFFFF' : theme.textSecondary }]}>
+            Recent
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setFeedMode('for_you')}
+          style={[
+            styles.toggleButton,
+            feedMode === 'for_you' && styles.toggleActive,
+            { borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.toggleText, feedMode === 'for_you' && styles.toggleTextActive, { color: feedMode === 'for_you' ? '#FFFFFF' : theme.textSecondary }]}>
+            For You
+          </Text>
+        </TouchableOpacity>
+      </View>
+
       <FlatList
         data={posts}
         keyExtractor={(item) => item.feed_key}
@@ -339,30 +460,9 @@ export default function FeedScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.textPrimary} />
         }
         contentContainerStyle={{ paddingBottom: spacing.xl, flexGrow: 1 }}
-        ListEmptyComponent={
-          <View style={styles.emptyState}>
-            {error ? (
-              <>
-                <Text style={{ color: theme.textPrimary, fontSize: scaleFont(15), fontWeight: '700', textAlign: 'center' }}>
-                  Couldn't load the feed
-                </Text>
-                <Text style={{ color: theme.textSecondary, fontSize: scaleFont(12.5), textAlign: 'center', marginTop: 6 }}>
-                  {error}
-                </Text>
-                <TouchableOpacity
-                  onPress={onRefresh}
-                  style={[styles.retryButton, { borderColor: theme.border }]}
-                >
-                  <Text style={{ color: theme.textPrimary, fontWeight: '700', fontSize: scaleFont(13.5) }}>Try again</Text>
-                </TouchableOpacity>
-              </>
-            ) : (
-              <Text style={{ color: theme.textSecondary, fontSize: scaleFont(14), textAlign: 'center' }}>
-                No posts yet — be the first to post.
-              </Text>
-            )}
-          </View>
-        }
+        ListEmptyComponent={listEmptyComponent}
+        onViewableItemsChanged={onViewableItemsChanged}
+        viewabilityConfig={{ itemVisiblePercentThreshold: 50, waitForInteraction: false }}
       />
 
       <Modal visible={!!activeComments} animationType="slide" onRequestClose={() => setActiveComments(null)}>
@@ -380,6 +480,34 @@ export default function FeedScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  toggleBar: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    gap: 8,
+  },
+  toggleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  toggleActive: {
+    backgroundColor: '#CC5500',
+    borderColor: '#CC5500',
+  },
+  toggleText: {
+    color: '#888888',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  toggleTextActive: {
+    color: '#FFFFFF',
+  },
   postCard: { borderBottomWidth: 1, paddingBottom: spacing.lg, marginBottom: spacing.lg },
   repostBanner: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingBottom: spacing.xs },
   postImage: { width: '100%', aspectRatio: 4 / 5 },

@@ -225,7 +225,7 @@ export default function ChatScreen() {
                     usePoster={!!item.thumbnail_url}
                     style={styles.mediaContent}
                     resizeMode={ResizeMode.COVER}
-                    useNativeControls
+                    useNativeControls={Platform.OS !== 'web'}
                   />
                 )}
                 {hasMedia && item.media_type === 'photo' && (

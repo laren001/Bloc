@@ -3,6 +3,7 @@ import {
   NavigationContainer,
   DefaultTheme,
   DarkTheme,
+  useNavigation,
 } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -13,6 +14,7 @@ import {
   Platform,
   StyleSheet,
   ScrollView,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path, Circle } from 'react-native-svg';
@@ -23,11 +25,13 @@ import { supabase } from './src/lib/supabase';
 import { authFetch } from './src/lib/authFetch';
 import AuthNavigator from './src/navigation/AuthNavigator';
 import HomeScreen from './src/screens/HomeScreen';
+import SearchScreen from './src/screens/SearchScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import DMInboxScreen from './src/screens/DMInboxScreen';
 import ChatScreen from './src/screens/ChatScreen';
 import NotificationsScreen from './src/screens/NotificationsScreen';
+import ResetPasswordScreen from './src/screens/ResetPasswordScreen';
 import LoadingBricks from './src/components/LoadingBricks';
 import Avatar from './src/components/Avatar';
 
@@ -502,9 +506,7 @@ function MainTabs() {
 
       <Tab.Screen
         name="Search"
-        children={() => (
-          <PlaceholderScreen label="Search" />
-        )}
+        component={SearchScreen}
       />
 
       <Tab.Screen
@@ -528,6 +530,30 @@ function MainTabs() {
 function AppNavigator() {
   const { theme } = useTheme();
   const { session, loading } = useAuth();
+  const navigation = useNavigation();
+
+  // Handle deep links, e.g. bloc://reset-password from a password-reset email.
+  useEffect(() => {
+    const handleUrl = (event) => {
+      const url = event.url;
+      if (url?.includes('reset-password')) {
+        navigation.navigate('ResetPassword');
+      }
+    };
+
+    Linking.addEventListener('url', handleUrl);
+
+    // Check if the app was opened from a deep link.
+    Linking.getInitialURL().then((url) => {
+      if (url?.includes('reset-password')) {
+        navigation.navigate('ResetPassword');
+      }
+    });
+
+    return () => {
+      Linking.removeEventListener('url', handleUrl);
+    };
+  }, [navigation]);
 
   const navTheme = {
     ...(theme.mode === 'dark'

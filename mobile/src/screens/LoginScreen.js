@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, Alert, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeContext';
 import { useAuth } from '../auth/AuthContext';
@@ -24,17 +24,29 @@ function BrickMark({ size = 44, color }) {
 
 export default function LoginScreen({ navigation }) {
   const { theme } = useTheme();
-  const { signIn } = useAuth();
+  const { signIn, sendPhoneOtp } = useAuth();
+  const [mode, setMode] = useState('email');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleLogin = async () => {
     setLoading(true);
     try {
-      await signIn({ email, password });
-      // On success, AuthContext's session state updates and App.js
-      // automatically swaps to the main app — no manual navigation needed.
+      if (mode === 'email') {
+        await signIn({ email, password });
+        // On success, AuthContext's session state updates and App.js
+        // automatically swaps to the main app — no manual navigation needed.
+      } else {
+        const cleanPhone = phone.replace(/\s/g, '');
+        await sendPhoneOtp(cleanPhone);
+        navigation.navigate('PhoneOtp', {
+          phone: cleanPhone,
+          mode: 'login',
+        });
+        return;
+      }
     } catch (err) {
       Alert.alert('Login failed', err.message);
     } finally {
@@ -52,10 +64,69 @@ export default function LoginScreen({ navigation }) {
         <Text style={[styles.wordmark, { color: theme.textPrimary }]}>BLOC</Text>
       </View>
 
-      <TextField label="Email" value={email} onChangeText={setEmail} placeholder="you@email.com" keyboardType="email-address" />
-      <TextField label="Password" value={password} onChangeText={setPassword} placeholder="••••••••" secureTextEntry />
+      <View style={styles.modeToggle}>
+        <TouchableOpacity
+          style={[
+            styles.modeButton,
+            mode === 'email' && { backgroundColor: theme.accent, borderColor: theme.accent },
+          ]}
+          onPress={() => setMode('email')}
+        >
+          <Text style={[styles.modeLabel, mode === 'email' && styles.modeLabelActive]}>
+            Email
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[
+            styles.modeButton,
+            mode === 'phone' && { backgroundColor: theme.accent, borderColor: theme.accent },
+          ]}
+          onPress={() => setMode('phone')}
+        >
+          <Text style={[styles.modeLabel, mode === 'phone' && styles.modeLabelActive]}>
+            Phone
+          </Text>
+        </TouchableOpacity>
+      </View>
 
-      <PrimaryButton label="Log In" onPress={handleLogin} disabled={!email || !password} loading={loading} />
+      {mode === 'email' ? (
+        <TextField
+          label="Email"
+          value={email}
+          onChangeText={setEmail}
+          placeholder="you@email.com"
+          keyboardType="email-address"
+        />
+      ) : (
+        <TextField
+          label="Phone number"
+          value={phone}
+          onChangeText={setPhone}
+          placeholder="+234 801 234 5678"
+          keyboardType="phone-number"
+        />
+      )}
+
+      {mode === 'email' && (
+        <TextField
+          label="Password"
+          value={password}
+          onChangeText={setPassword}
+          placeholder="••••••••"
+          secureTextEntry
+        />
+      )}
+
+      <PrimaryButton
+        label={mode === 'email' ? 'Log In' : 'Send code'}
+        onPress={handleLogin}
+        disabled={
+          mode === 'email'
+            ? !email || !password || loading
+            : !phone || loading
+        }
+        loading={loading}
+      />
 
       <View style={styles.footer}>
         <Text style={{ color: theme.textSecondary, fontSize: 13 }}>New to Bloc? </Text>
@@ -80,5 +151,17 @@ const styles = StyleSheet.create({
   container: { flex: 1, padding: 24, paddingTop: 80 },
   logoBlock: { alignItems: 'center', marginBottom: 40 },
   wordmark: { fontWeight: '800', fontSize: 24, letterSpacing: 2, marginTop: 14 },
+  modeToggle: { flexDirection: 'row', marginBottom: 16 },
+  modeButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderRadius: 8,
+  },
+  modeLabel: { fontSize: 13, fontWeight: '600' },
+  modeLabelActive: { color: '#FFFFFF', fontWeight: '700' },
   footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 20 },
 });

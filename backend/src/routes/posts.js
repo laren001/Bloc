@@ -2,6 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import { supabase } from '../config/supabase.js';
 import cloudinary from '../config/cloudinary.js';
+import { scoreForYouFeed } from '../lib/feedAlgorithm.js';
 
 const router = express.Router();
 const upload = multer({
@@ -60,11 +61,19 @@ function buildPostEntry(post, likedPostIds, repostedPostIds) {
   };
 }
 
-// GET /posts — chronological feed. The viewer is now always the verified
-// caller (req.userId), not a spoofable ?viewer_id= query param.
+// GET /posts — supports two feed modes:
+//   ?feed=for_you  → TikTok-style algorithmic feed (learns user habits)
+//   ?feed=recent   → reverse-chronological (existing behavior, default)
 router.get('/', async (req, res) => {
   const viewer_id = req.userId;
+  const feed = req.query.feed;
 
+  if (feed === 'for_you') {
+    const scored = await scoreForYouFeed(viewer_id, 50);
+    return res.json(scored);
+  }
+
+  // Default: reverse-chronological feed (unchanged behavior)
   const [{ data: postsData, error: postsError }, { data: repostsData, error: repostsError }] = await Promise.all([
     supabase.from('posts').select(POST_SELECT).order('created_at', { ascending: false }).limit(50),
     supabase
@@ -106,6 +115,36 @@ router.get('/', async (req, res) => {
     .slice(0, 50);
 
   res.json(merged);
+});
+
+// POST /posts/:id/view — track that a viewer saw a post (for algorithmic learning)
+// Body: { watched_seconds, duration_seconds, completed }
+router.post('/:id/view', async (req, res) => {
+  const viewer_id = req.userId;
+  const { id: post_id } = req.params;
+  const { watched_seconds = 0, duration_seconds = 0, completed = false } = req.body;
+
+  if (!post_id) return res.status(400).json({ error: 'Post ID is required' });
+
+  // Upsert: update if a view record already exists for this viewer+post
+  const { data, error } = await supabase
+    .from('post_views')
+    .upsert(
+      {
+        viewer_id,
+        post_id,
+        watched_seconds,
+        duration_seconds,
+        completed,
+        created_at: new Date().toISOString(),
+      },
+      { onConflict: 'viewer_id, post_id' }
+    )
+    .select()
+    .single();
+
+  if (error) return res.status(500).json({ error: error.message });
+  res.status(200).json({ success: true, view: data });
 });
 
 // POST /posts — the author is always the verified caller (req.userId),

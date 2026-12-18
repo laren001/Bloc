@@ -72,9 +72,9 @@ Scan the QR code with Expo Go on your phone to run it live.
 - ✅ Likes + comments — real-time counts, optimistic like toggling
 - ✅ Stories — 24hr expiry, multi-story per user, location/event tagging, chained viewer (auto-advances into next person's stories), pause-on-hold
 - ✅ Profile — grid of posts, follower/following counts, follow/unfollow with optimistic UI
-- ⚠️ Direct messages — inbox, chat screen, and send/receive are built ahead of the V1 roadmap (which deferred DMs to V2+). Currently polls on screen focus rather than updating live — Realtime is enabled on the `messages` table per setup step 1.4 above, but the chat/inbox screens don't yet subscribe to it, so a message won't appear for the recipient until they leave and reopen the chat
-- ⏳ Explore/discover — not yet built
-- ⏳ Avatar upload during profile setup — UI lets you pick a photo, but it isn't uploaded or saved yet (deferred alongside post-image upload work); the picker should probably be hidden until this is wired up
+- ✅ Direct messages — inbox, chat screen, send/receive, and media attachments are built. Realtime subscriptions on the `messages` table keep the inbox and chat live (no need to leave and reopen). Read receipts mark conversations read on open and on new incoming messages.
+- ✅ Explore/discover — Search screen finds people by username or display name, debounced, and navigates to profiles. Wired to the Search tab.
+- ✅ Avatar upload during profile setup — photo picker uploads to Cloudinary and saves `avatar_url` to the profile via `POST /users/:id/avatar`.
 
 See `Bloc_Roadmap.pdf` (shared earlier) for the full phase-by-phase plan.
 
@@ -94,3 +94,15 @@ git push -u origin main
 3. If prompted for credentials, use a [Personal Access Token](https://github.com/settings/tokens) instead of your password (GitHub no longer accepts password auth over HTTPS)
 
 Your `.env` files are already excluded via `.gitignore` — only `.env.example` gets pushed. Never commit real Supabase/Cloudinary keys.
+
+## Mobile Store Deployment (Android + iOS)
+
+v1 is complete and ready for store submission. See `mobile/MOBILE_DEPLOY.md` for the full guide.
+
+**Quick summary:**
+
+1. **App assets** — SVG sources are in `mobile/assets/`. Export them as PNGs (icon 1024×1024, splash 2048×2048, adaptive icon 1024×1024) before building.
+2. **Backend URL** — `mobile/.env` currently points to a local IP (`172.31.3.207`). Deploy the backend to Railway/Render, then update `EXPO_PUBLIC_API_URL` to the public HTTPS URL before building for stores.
+3. **Build** — `npx eas build --platform all --profile production` produces `.aab` (Android) and `.ipa` (iOS).
+4. **Accounts needed** — Apple Developer ($99/yr) and Google Play Console ($25 one-time).
+5. **Privacy policy** — Required by both stores; host it and link it in your store listings.

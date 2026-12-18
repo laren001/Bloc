@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Animated, Easing, StyleSheet } from 'react-native';
+import { View, Animated, Easing, Platform, StyleSheet } from 'react-native';
 import { useTheme } from '../theme/ThemeContext';
 
 // Same layout as the Bloc brick mark — running-bond pattern, 4 rows.
@@ -35,21 +35,23 @@ function Brick({ config, color }) {
 
   useEffect(() => {
     const hold = CYCLE_DURATION - config.delay - RISE_DURATION - FADE_DURATION;
+    const useNative = Platform.OS !== 'web';
 
     const cycle = Animated.sequence([
       Animated.delay(config.delay),
+
       Animated.parallel([
         Animated.timing(rise, {
           toValue: 1,
           duration: RISE_DURATION,
           easing: Easing.out(Easing.back(1.4)),
-          useNativeDriver: true,
+          useNativeDriver: useNative,
         }),
         Animated.timing(fade, {
           toValue: 1,
           duration: RISE_DURATION,
           easing: Easing.out(Easing.ease),
-          useNativeDriver: true,
+          useNativeDriver: useNative,
         }),
       ]),
       Animated.delay(Math.max(hold, 0)),
@@ -57,7 +59,7 @@ function Brick({ config, color }) {
         toValue: 0,
         duration: FADE_DURATION,
         easing: Easing.in(Easing.ease),
-        useNativeDriver: true,
+        useNativeDriver: useNative,
       }),
       // Snap rise back to 0 instantly (opacity is already 0 here, so this
       // is invisible) so the next loop's bounce-in starts from the same
@@ -65,7 +67,7 @@ function Brick({ config, color }) {
       Animated.timing(rise, {
         toValue: 0,
         duration: 0,
-        useNativeDriver: true,
+        useNativeDriver: useNative,
       }),
     ]);
 

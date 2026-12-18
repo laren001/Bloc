@@ -5,22 +5,69 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
       "backgroundColor": "#14251C"
     },
+    "updates": {
+      "fallbackToCacheTimeout": 0
+    },
+    "assetBundlePatterns": ["**/*"],
+    "scheme": "bloc",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.bloc.app"
+      "bundleIdentifier": "com.bloc.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Bloc needs access to your photos so you can upload posts, stories, avatars, and send media in messages.",
+        "NSCameraUsageDescription": "Bloc needs camera access so you can take photos and videos for posts, stories, and messages.",
+        "NSMicrophoneUsageDescription": "Bloc needs microphone access to record videos with sound for posts and messages.",
+        "UIAppFonts": ["Inter.ttf"]
+      }
     },
     "android": {
       "package": "com.bloc.app",
+      "versionCode": 1,
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#14251C"
-      }
+      },
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "bloc",
+              "host": "reset-password"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
+      "permissions": [
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE",
+        "RECORD_AUDIO",
+        "INTERNET",
+        "ACCESS_NETWORK_STATE"
+      ]
     },
     "plugins": [
-      "expo-font"
-    ]
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Bloc needs access to your photos so you can upload posts, stories, avatars, and send media in messages.",
+          "cameraPermission": "Bloc needs camera access so you can take photos and videos for posts, stories, and messages."
+        }
+      ]
+    ],
+    "web": {
+      "favicon": "./assets/icon.png"
+    }
   }
 }

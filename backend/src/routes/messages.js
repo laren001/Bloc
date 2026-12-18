@@ -11,12 +11,12 @@ const upload = multer({
 
 function previewText(msg) {
   if (msg.content) return msg.content;
-  if (msg.media_type === 'video') return '\uD83C\uDFA5 Video';
-  if (msg.media_type === 'photo') return '\uD83D\uDCF7 Photo';
+  if (msg.media_type === 'video') return '🎥 Video';
+  if (msg.media_type === 'photo') return '📷 Photo';
   return '';
 }
 
-// GET /messages/:userId - a user can only fetch their OWN inbox.
+// GET /messages/:userId — a user can only fetch their OWN inbox.
 router.get('/:userId', async (req, res) => {
   const { userId } = req.params;
 
@@ -24,11 +24,15 @@ router.get('/:userId', async (req, res) => {
     return res.status(403).json({ error: "You can't view another user's inbox" });
   }
 
+  // Only the most recent messages are needed to build the inbox — loading
+  // the entire history on every open is what makes the inbox painfully slow
+  // for users with long message histories.
   const { data: allMessages, error } = await supabase
     .from('messages')
     .select('*')
     .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .limit(200);
 
   if (error) return res.status(500).json({ error: error.message });
 
@@ -70,7 +74,7 @@ router.get('/:userId', async (req, res) => {
   res.json(result);
 });
 
-// GET /messages/:userId/:otherUserId - a user can only fetch a
+// GET /messages/:userId/:otherUserId — a user can only fetch a
 // conversation where THEY are the :userId (their own view of the chat).
 router.get('/:userId/:otherUserId', async (req, res) => {
   const { userId, otherUserId } = req.params;
@@ -91,7 +95,7 @@ router.get('/:userId/:otherUserId', async (req, res) => {
   res.json(data);
 });
 
-// POST /messages - the sender is always the verified caller.
+// POST /messages — the sender is always the verified caller.
 router.post('/', upload.single('media'), async (req, res) => {
   const sender_id = req.userId;
   const { recipient_id, content } = req.body;
@@ -132,7 +136,7 @@ router.post('/', upload.single('media'), async (req, res) => {
     .insert({
       sender_id,
       recipient_id,
-      content: content || null,
+      content: content || '',
       media_url,
       media_type,
       thumbnail_url,
@@ -144,7 +148,7 @@ router.post('/', upload.single('media'), async (req, res) => {
   res.status(201).json(data);
 });
 
-// PATCH /messages/read - the reader is always the verified caller.
+// PATCH /messages/read — the reader is always the verified caller.
 router.patch('/read', async (req, res) => {
   const user_id = req.userId;
   const { other_user_id } = req.body;
