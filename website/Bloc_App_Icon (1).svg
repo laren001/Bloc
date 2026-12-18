@@ -1,0 +1,37 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <style>
+      .bg { fill: #14251C; }
+      .brick { fill: #F0EDE6; }
+      .brick-dim { fill: #E4DFD3; opacity: 0.55; }
+    </style>
+    <clipPath id="roundedIcon">
+      <rect width="512" height="512" rx="112"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#roundedIcon)">
+    <rect class="bg" width="512" height="512"/>
+
+    <!-- Centered brick-stack mark, scaled up for icon presence -->
+    <g transform="translate(126,146)">
+      <!-- Row 1 -->
+      <rect class="brick" x="0"   y="0"   width="120" height="55" rx="9"/>
+      <rect class="brick" x="138" y="0"   width="120" height="55" rx="9"/>
+
+      <!-- Row 2 (offset) -->
+      <rect class="brick" x="-60"  y="69" width="120" height="55" rx="9"/>
+      <rect class="brick" x="78"   y="69" width="120" height="55" rx="9"/>
+      <rect class="brick" x="216"  y="69" width="60"  height="55" rx="9"/>
+
+      <!-- Row 3 -->
+      <rect class="brick" x="0"   y="138" width="120" height="55" rx="9"/>
+      <rect class="brick" x="138" y="138" width="120" height="55" rx="9"/>
+
+      <!-- Row 4 (offset) -->
+      <rect class="brick-dim" x="-60"  y="207" width="120" height="55" rx="9"/>
+      <rect class="brick" x="78"   y="207" width="120" height="55" rx="9"/>
+      <rect class="brick-dim" x="216"  y="207" width="60"  height="55" rx="9"/>
+    </g>
+  </g>
+</svg>

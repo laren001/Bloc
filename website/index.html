@@ -1,0 +1,988 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bloc — Visual-first social for campus culture</title>
+  <meta name="description" content="Bloc is a visual-first social app for Nigerian campus and creative culture. Photos, Stories, and DMs — launching at FUT Minna, open to everyone." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Georgia:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <meta name="theme-color" content="#F5F3EF" />
+  <script>
+    // Apply the saved theme before the page paints so there's no flash
+    (function () {
+      try {
+        var saved = localStorage.getItem('bloc-theme');
+        if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        else if (saved === 'light') document.documentElement.setAttribute('data-theme', 'light');
+      } catch (e) { /* localStorage unavailable — fall back to system preference */ }
+    })();
+  </script>
+  <style>
+    /* ----------------------------------------------------------------
+       Bloc — Design tokens
+       ---------------------------------------------------------------- */
+    :root {
+      --bg: #F5F3EF;
+      --surface: #FFFFFF;
+      --border: #E4E0D8;
+      --text-primary: #14251C;
+      --text-secondary: #6B7A70;
+      --accent: #14532D;
+      --accent-soft: #D8E2DC;
+      --accent-dark: #064E3B;
+      --serif: 'Georgia', Georgia, serif;
+      --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --radius: 16px;
+      --shadow: 0 10px 30px -10px rgba(20, 37, 28, 0.12);
+      --transition: 200ms ease;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0A0A0A;
+        --surface: #161616;
+        --border: #262626;
+        --text-primary: #F5F3EF;
+        --text-secondary: #8A8A8A;
+        --accent: #C9622A;
+        --accent-soft: #7A3E1F;
+        --shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.4);
+      }
+    }
+    [data-theme="dark"] {
+      --bg: #0A0A0A;
+      --surface: #161616;
+      --border: #262626;
+      --text-primary: #F5F3EF;
+      --text-secondary: #8A8A8A;
+      --accent: #C9622A;
+      --accent-soft: #7A3E1F;
+      --shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.4);
+    }
+
+    /* ----------------------------------------------------------------
+       Reset
+       ---------------------------------------------------------------- */
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text-primary);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    img { max-width: 100%; display: block; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* ----------------------------------------------------------------
+       Typography
+       ---------------------------------------------------------------- */
+    h1, h2, h3, .wordmark {
+      font-family: var(--serif);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1.15;
+      margin: 0;
+    }
+    .wordmark {
+      font-size: 1.5rem;
+      letter-spacing: 0.15em;
+      color: var(--text-primary);
+    }
+    .logo-img {
+      width: 32px;
+      height: 32px;
+      display: block;
+    }
+    /* Photos / app screenshots */
+    .photo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      border-radius: var(--radius);
+    }
+    .app-screenshot {
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      background: var(--bg);
+    }
+    .phone-screen-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    h1 { font-size: clamp(2.5rem, 5vw, 4.5rem); }
+    h2 { font-size: clamp(2rem, 4vw, 3rem); }
+    h3 { font-size: clamp(1.25rem, 2.5vw, 1.75rem); }
+    p { margin: 0 0 1rem; }
+    .lead { font-size: clamp(1.125rem, 2vw, 1.5rem); color: var(--text-secondary); }
+
+    /* ----------------------------------------------------------------
+       Layout
+       ---------------------------------------------------------------- */
+    .container {
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+    .section { padding: clamp(3rem, 8vw, 6rem) 0; }
+    .section-header {
+      text-align: center;
+      max-width: 700px;
+      margin: 0 auto 3rem;
+    }
+
+    /* ----------------------------------------------------------------
+       Buttons
+       ---------------------------------------------------------------- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.875rem 1.75rem;
+      border-radius: 40px;
+      font-family: var(--sans);
+      font-weight: 600;
+      font-size: 1rem;
+      border: none;
+      cursor: pointer;
+      transition: all var(--transition);
+      text-decoration: none;
+    }
+    .btn--primary {
+      background: var(--accent);
+      color: #FFFFFF;
+    }
+    .btn--primary:hover { background: var(--accent-dark); transform: translateY(-1px); box-shadow: var(--shadow); }
+    .btn--secondary {
+      background: transparent;
+      color: var(--text-primary);
+      border: 2px solid var(--border);
+    }
+    .btn--secondary:hover { border-color: var(--accent); color: var(--accent); }
+    .btn--ghost {
+      background: transparent;
+      color: var(--text-secondary);
+    }
+    .btn--ghost:hover { color: var(--accent); }
+    .btn:active { transform: translateY(0); }
+    .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+    /* ----------------------------------------------------------------
+       Navigation
+       ---------------------------------------------------------------- */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: color-mix(in srgb, var(--bg) 85%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+    }
+    .nav-left { display: flex; align-items: center; gap: 16px; }
+    .nav-links {
+      display: flex;
+      gap: 24px;
+      align-items: center;
+    }
+    .nav-links a {
+      color: var(--text-primary);
+      font-weight: 500;
+      font-size: 0.95rem;
+      text-decoration: none;
+      transition: color var(--transition);
+    }
+    .nav-links a:hover { color: var(--accent); text-decoration: none; }
+    .nav-actions { display: flex; align-items: center; gap: 12px; }
+    .nav-menu-btn {
+      display: none;
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      cursor: pointer;
+      color: var(--text-primary);
+      padding: 0.4rem;
+      line-height: 1;
+    }
+
+    /* ----------------------------------------------------------------
+       Hero
+       ---------------------------------------------------------------- */
+    .hero {
+      position: relative;
+      padding-top: 4rem;
+      padding-bottom: 4rem;
+    }
+    .hero .container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3rem;
+      align-items: center;
+    }
+    @media (max-width: 768px) {
+      .hero .container { grid-template-columns: 1fr; gap: 2rem; }
+      .hero { padding-top: 3rem; padding-bottom: 3rem; }
+    }
+    .hero-text h1 { margin-bottom: 1.25rem; }
+    .hero-text .lead { margin-bottom: 2rem; font-size: 1.25rem; }
+    .hero-actions {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .hero-actions .btn--primary { min-width: 200px; }
+    .hero-visual {
+      position: relative;
+      height: 600px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    @media (max-width: 768px) {
+      .hero-visual { height: 450px; }
+    }
+
+    /* Phone mockup (pure CSS) */
+    .phone {
+      position: relative;
+      width: 300px;
+      height: 560px;
+      background: var(--surface);
+      border-radius: 36px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    @media (max-width: 768px) { .phone { width: 260px; height: 480px; } }
+    .phone::before {
+      content: "";
+      position: absolute;
+      top: 18px; left: 50%; transform: translateX(-50%);
+      width: 120px; height: 18px;
+      background: var(--border);
+      border-radius: 9px;
+    }
+    .phone-screen {
+      position: absolute;
+      inset: 14px;
+      background: var(--bg);
+      border-radius: 28px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .phone-header {
+      height: 60px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+    .phone-feed {
+      flex: 1;
+      padding: 12px;
+      overflow-y: auto;
+    }
+    .post-card {
+      background: var(--surface);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+    }
+    .post-media {
+      width: 100%;
+      height: 240px;
+      background: linear-gradient(135deg, var(--accent-soft), var(--accent));
+      position: relative;
+    }
+    .post-media::after {
+      content: "📸";
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3rem;
+      opacity: 0.3;
+    }
+    .post-body { padding: 12px; }
+    .post-user { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .post-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); }
+    .post-name { font-weight: 600; font-size: 0.9rem; }
+    .post-caption { font-size: 0.9rem; color: var(--text-primary); margin-bottom: 6px; }
+    .post-meta { display: flex; gap: 16px; color: var(--text-secondary); font-size: 0.8rem; }
+
+    /* ----------------------------------------------------------------
+       Bloc feed inside phone mockup
+       ---------------------------------------------------------------- */
+    .bloc-phone-header {
+      height: 60px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .bloc-phone-nav { display: flex; gap: 6px; }
+    .bloc-nav-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--text-secondary);
+      opacity: 0.4;
+    }
+    .bloc-nav-dot.active { opacity: 1; background: var(--text-primary); }
+    .bloc-feed {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 0;
+      background: var(--bg);
+    }
+    .bloc-post {
+      display: flex;
+      flex-direction: column;
+      margin: 0 12px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .bloc-post-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+    }
+    .bloc-post-avatar {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: var(--accent);
+    }
+    .bloc-post-user { font-weight: 600; font-size: 0.88rem; color: var(--text-primary); }
+    .bloc-post-time { font-size: 0.72rem; color: var(--text-secondary); }
+    .bloc-post-media {
+      width: 100%;
+      height: 320px;
+      object-fit: cover;
+      background: var(--accent-soft);
+    }
+    .bloc-post-actions {
+      display: flex;
+      gap: 14px;
+      padding: 8px 12px 0;
+    }
+    .bloc-post-action {
+      background: none;
+      border: none;
+      font-size: 1.3rem;
+      cursor: pointer;
+      color: var(--text-primary);
+      padding: 2px;
+      line-height: 1;
+    }
+    .bloc-post-action:hover { color: var(--accent); }
+    .bloc-post-likes {
+      padding: 6px 12px 0;
+      font-weight: 600;
+      font-size: 0.86rem;
+      color: var(--text-primary);
+    }
+    .bloc-post-caption {
+      padding: 6px 12px 0;
+      font-size: 0.9rem;
+      color: var(--text-primary);
+      line-height: 1.4;
+    }
+    .bloc-post-caption-user { font-weight: 600; }
+    .bloc-post-date {
+      padding: 4px 12px 10px;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+
+    /* ----------------------------------------------------------------
+       Features
+       ---------------------------------------------------------------- */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 2rem;
+    }
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2rem;
+      transition: transform var(--transition), border-color var(--transition);
+    }
+    .feature-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .feature-icon {
+      width: 48px; height: 48px;
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem;
+      margin-bottom: 1rem;
+      color: var(--accent);
+    }
+    .feature-icon svg { width: 24px; height: 24px; }
+    .feature-card h3 { margin-bottom: 0.75rem; }
+    .feature-card p { font-size: 0.95rem; color: var(--text-secondary); margin: 0; }
+
+    /* ----------------------------------------------------------------
+       How it works
+       ---------------------------------------------------------------- */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2rem;
+    }
+    @media (max-width: 768px) { .steps { grid-template-columns: 1fr; } }
+    .step {
+      text-align: center;
+      padding: 1rem;
+    }
+    .step-number {
+      font-family: var(--serif);
+      font-size: 3rem;
+      font-weight: 700;
+      color: color-mix(in srgb, var(--accent) 20%, transparent);
+      line-height: 1;
+    }
+    .step h3 { margin: 1rem 0 0.5rem; }
+    .step p { font-size: 0.95rem; color: var(--text-secondary); margin: 0; }
+
+    /* ----------------------------------------------------------------
+       Waitlist
+       ---------------------------------------------------------------- */
+    .waitlist {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .waitlist-inner {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+    }
+    @media (max-width: 768px) { .waitlist-inner { grid-template-columns: 1fr; } }
+    .waitlist-text { padding: 3rem 2rem; display: flex; flex-direction: column; justify-content: center; }
+    .waitlist-text h2 { margin-bottom: 1rem; }
+    .waitlist-text p { color: var(--text-secondary); margin-bottom: 2rem; }
+    .waitlist-form {
+      background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      padding: 3rem 2rem;
+      color: #FFFFFF;
+    }
+    .waitlist-form h2 { color: #FFFFFF; margin-bottom: 0.5rem; }
+    .waitlist-form p { color: color-mix(in srgb, #FFFFFF 70%, transparent); margin-bottom: 2rem; }
+    .waitlist-form form { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+    .waitlist-form input[type="email"] {
+      flex: 1;
+      min-width: 240px;
+      padding: 0.875rem 1.25rem;
+      border-radius: 40px;
+      border: none;
+      font-family: var(--sans);
+      font-size: 1rem;
+      outline: none;
+    }
+    .waitlist-form input[type="email"]:focus { box-shadow: 0 0 0 3px color-mix(in srgb, #FFFFFF 40%, transparent); }
+    .waitlist-form button {
+      padding: 0.875rem 1.75rem;
+      background: var(--accent);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 40px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .waitlist-form button:hover { transform: translateY(-1px); background: var(--accent-dark); }
+    #waitlist-msg { margin-top: 1rem; font-size: 0.9rem; font-weight: 500; }
+
+    /* ----------------------------------------------------------------
+       Footer
+       ---------------------------------------------------------------- */
+    footer {
+      border-top: 1px solid var(--border);
+      margin-top: 2rem;
+    }
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr;
+      gap: 3rem;
+      padding: 3rem 0;
+    }
+    @media (max-width: 768px) { .footer-grid { grid-template-columns: 1fr 1fr; gap: 2rem; } }
+    .footer-brand { display:flex; flex-direction:column; align-items:center; gap:0.5rem; text-align:center; }
+    .footer-brand .wordmark { margin:0; font-size:1.5rem; }
+    .footer-col h4 { font-family: var(--sans); font-size: 0.9rem; font-weight: 600; margin-bottom: 1.25rem; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.05em; }
+    .footer-col ul { list-style: none; padding: 0; margin: 0; }
+    .footer-col li { margin-bottom: 0.75rem; }
+    .footer-col a { color: var(--text-secondary); font-size: 0.95rem; text-decoration: none; }
+    .footer-col a:hover { color: var(--accent); text-decoration: none; }
+    .footer-bottom {
+      padding: 1.5rem 0;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+
+    /* ----------------------------------------------------------------
+       Utilities
+       ---------------------------------------------------------------- */
+    .text-center { text-align: center; }
+    .hidden { display: none !important; }
+    @media (max-width: 768px) {
+      #gallery .gallery-grid { grid-template-columns: 1fr; }
+
+      /* Mobile navigation */
+      .nav-menu-btn { display: block; }
+      .nav-links {
+        display: none;
+        position: absolute;
+        top: 64px;
+        left: 0;
+        right: 0;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        flex-direction: column;
+        padding: 1rem 1.5rem;
+        gap: 1rem;
+        box-shadow: var(--shadow);
+        z-index: 200;
+      }
+      .nav-links.open { display: flex; }
+      .nav-links a { display: block; padding: 0.6rem 0; font-size: 1rem; border-bottom: 1px solid var(--border); }
+      .nav-links a:last-child { border-bottom: none; }
+      .nav-actions { gap: 8px; }
+      .nav-actions #theme-label { display: none; }
+
+      /* Hero phone fits any screen width */
+      .hero-visual .phone-stack { flex-direction: column; align-items: center; gap: 0.5rem; padding-bottom: 1rem; }
+      .hero-visual .phone { width: 100%; max-width: 320px; height: auto; aspect-ratio: 9/16; transform: none !important; opacity: 1 !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navigation -->
+  <header>
+    <div class="container nav">
+      <div class="nav-left">
+        <a href="#" style="text-decoration:none; display:flex; align-items:center;">
+          <img src="Bloc_App_Icon (1).svg" alt="Bloc" class="logo-img" />
+        </a>
+      </div>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#how-it-works">How it works</a>
+        <a href="#waitlist">Join waitlist</a>
+      </nav>
+      <button class="nav-menu-btn" id="nav-menu-btn" aria-label="Open menu" aria-expanded="false">☰</button>
+      <div class="nav-actions">
+        <button class="btn btn--ghost" id="theme-toggle" aria-label="Color theme: System">
+          <span id="theme-icon" aria-hidden="true">🌓</span>
+          <span id="theme-label">System</span>
+        </button>
+        <a href="https://apps.apple.com" class="btn btn--secondary btn--ghost" target="_blank" rel="noopener">App Store</a>
+        <a href="https://play.google.com" class="btn btn--primary" target="_blank" rel="noopener">Google Play</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="container">
+      <div class="hero-text">
+        <div style="margin-bottom:1.25rem; display:block;">
+          <img src="Bloc_App_Icon (1).svg" alt="Bloc" class="logo-img" style="width:52px; height:52px;" />
+        </div>
+        <h1>What's the word on the Bloc?</h1>
+        <p class="lead">Photos, Stories, and DMs for Nigerian university life. Launching at FUT Minna — open to everyone.</p>
+        <div class="hero-actions">
+          <a href="#waitlist" class="btn btn--primary">Join the waitlist</a>
+          <a href="#features" class="btn btn--secondary">See features →</a>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <div class="phone-stack" style="position:relative; display:flex; align-items:flex-end; justify-content:center; gap:1rem; padding-bottom:2rem;">
+          <div class="phone" style="width:350px; height:720px; z-index:2;">
+            <div class="phone-screen">
+              <div class="bloc-phone-header">
+                <div class="bloc-wordmark">Bloc</div>
+                <div class="bloc-phone-nav">
+                  <span class="bloc-nav-dot active"></span>
+                  <span class="bloc-nav-dot"></span>
+                  <span class="bloc-nav-dot"></span>
+                </div>
+              </div>
+              <div class="bloc-feed">
+                <article class="bloc-post">
+                  <div class="bloc-post-header">
+                    <img src="Bloc_App_Icon (1).svg" alt="" class="bloc-post-avatar" />
+                    <div>
+                      <div class="bloc-post-user">zara_afolabi</div>
+                      <div class="bloc-post-time">2h ago</div>
+                    </div>
+                  </div>
+                  <img src="campus-group.jpg" alt="FUT Minna homecoming" class="bloc-post-media" />
+                  <div class="bloc-post-actions">
+                    <button class="bloc-post-action" aria-label="Like">♥</button>
+                    <button class="bloc-post-action" aria-label="Comment">💬</button>
+                    <button class="bloc-post-action" aria-label="Share">↗</button>
+                  </div>
+                  <div class="bloc-post-likes">1,204 likes</div>
+                  <div class="bloc-post-caption">
+                    <span class="bloc-post-caption-user">zara_afolabi</span>
+                    FUT Minna homecoming weekend — the energy is unmatched 🎉
+                  </div>
+                  <div class="bloc-post-date">2 hours ago · Public</div>
+                </article>
+
+                <article class="bloc-post">
+                  <div class="bloc-post-header">
+                    <img src="Bloc_App_Icon (1).svg" alt="" class="bloc-post-avatar" />
+                    <div>
+                      <div class="bloc-post-user">deji_codes</div>
+                      <div class="bloc-post-time">5h ago</div>
+                    </div>
+                  </div>
+                  <img src="campus-lecture.jpg" alt="Lecture hall" class="bloc-post-media" />
+                  <div class="bloc-post-actions">
+                    <button class="bloc-post-action" aria-label="Like">♥</button>
+                    <button class="bloc-post-action" aria-label="Comment">💬</button>
+                    <button class="bloc-post-action" aria-label="Share">↗</button>
+                  </div>
+                  <div class="bloc-post-likes">892 likes</div>
+                  <div class="bloc-post-caption">
+                    <span class="bloc-post-caption-user">deji_codes</span>
+                    8am lecture on a Monday. My soul has left the building 📚☕
+                  </div>
+                  <div class="bloc-post-date">5 hours ago · Public</div>
+                </article>
+
+                <article class="bloc-post">
+                  <div class="bloc-post-header">
+                    <img src="Bloc_App_Icon (1).svg" alt="" class="bloc-post-avatar" />
+                    <div>
+                      <div class="bloc-post-user">nneoma_</div>
+                      <div class="bloc-post-time">1d ago</div>
+                    </div>
+                  </div>
+                  <img src="campus-student.jpg" alt="Student portrait" class="bloc-post-media" />
+                  <div class="bloc-post-actions">
+                    <button class="bloc-post-action" aria-label="Like">♥</button>
+                    <button class="bloc-post-action" aria-label="Comment">💬</button>
+                    <button class="bloc-post-action" aria-label="Share">↗</button>
+                  </div>
+                  <div class="bloc-post-likes">641 likes</div>
+                  <div class="bloc-post-caption">
+                    <span class="bloc-post-caption-user">nneoma_</span>
+                    Finally submitted my final year project. Weight off my shoulders 🎓
+                  </div>
+                  <div class="bloc-post-date">1 day ago · Public</div>
+                </article>
+
+                <article class="bloc-post">
+                  <div class="bloc-post-header">
+                    <img src="Bloc_App_Icon (1).svg" alt="" class="bloc-post-avatar" />
+                    <div>
+                      <div class="bloc-post-user">kaycee_fc</div>
+                      <div class="bloc-post-time">1d ago</div>
+                    </div>
+                  </div>
+                  <img src="campus-grad.jpg" alt="Graduation" class="bloc-post-media" />
+                  <div class="bloc-post-actions">
+                    <button class="bloc-post-action" aria-label="Like">♥</button>
+                    <button class="bloc-post-action" aria-label="Comment">💬</button>
+                    <button class="bloc-post-action" aria-label="Share">↗</button>
+                  </div>
+                  <div class="bloc-post-likes">2,100 likes</div>
+                  <div class="bloc-post-caption">
+                    <span class="bloc-post-caption-user">kaycee_fc</span>
+                    Class of 2026. Four years, one campus, endless memories 🎓💛
+                  </div>
+                  <div class="bloc-post-date">1 day ago · Public</div>
+                </article>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section id="features" class="section">
+    <div class="container">
+      <div class="section-header">
+        <h2>Everything you need,<br>built for campus life.</h2>
+        <p class="lead">Bloc is designed around how students actually connect — visually, instantly, and locally.</p>
+      </div>
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>
+          </div>
+          <h3>Posts</h3>
+          <p>Share photos and videos to your chronological feed. Tag friends, add locations, and build your campus story.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/><path d="M12 8v8"/></svg>
+          </div>
+          <h3>Stories</h3>
+          <p>24-hour Stories with location and event tagging. Chain multiple stories and watch them auto-advance, pause-on-hold.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M1 8v3a1 1 0 0 0 1 1h3"/></svg>
+          </div>
+          <h3>Direct Messages</h3>
+          <p>One-on-one and group DMs with media attachments, read receipts, and real-time delivery so conversations never miss a beat.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/><circle cx="18.5" cy="18.5" r="0.5"/></svg>
+          </div>
+          <h3>Explore</h3>
+          <p>Discover people and culture across campus. Search by username or display name and follow who matters to you.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section id="how-it-works" class="section" style="background: #F5F3EF;">
+    <div class="container">
+      <div class="section-header">
+        <h2>Get started in three steps.</h2>
+        <p class="lead">From download to your first post in under a minute.</p>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <div class="feature-icon" aria-hidden="true" style="margin:0 auto 1rem;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </div>
+          <h3>Download</h3>
+          <p>Grab Bloc from the App Store or Google Play and create your account in seconds.</p>
+        </div>
+        <div class="step">
+          <div class="feature-icon" aria-hidden="true" style="margin:0 auto 1rem;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </div>
+          <h3>Set up</h3>
+          <p>Pick your username, add a bio and profile photo — your Bloc identity is ready.</p>
+        </div>
+        <div class="step">
+          <div class="feature-icon" aria-hidden="true" style="margin:0 auto 1rem;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.42" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          </div>
+          <h3>Share</h3>
+          <p>Post your first photo, start a Story, and send your first DM. Campus culture, unlocked.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Gallery -->
+  <section id="gallery" class="section">
+    <div class="container">
+      <div class="section-header">
+        <h2>Campus life,<br>captured on Bloc.</h2>
+        <p class="lead">Real moments from real students — photos, Stories, and DMs shared every day.</p>
+      </div>
+      <div class="gallery-grid" style="display:grid; grid-template-columns:repeat(2,1fr); gap:1.5rem;">
+        <div style="aspect-ratio: 9/16; border-radius:20px; overflow:hidden; box-shadow:var(--shadow); border:1px solid var(--border); background:var(--bg);">
+          <img src="campus-group.jpg" alt="Group photo" class="photo" style="width:100%; height:100%;" />
+        </div>
+        <div style="aspect-ratio: 9/16; border-radius:20px; overflow:hidden; box-shadow:var(--shadow); border:1px solid var(--border); background:var(--bg);">
+          <img src="campus-lecture.jpg" alt="Lecture hall" class="photo" style="width:100%; height:100%;" />
+        </div>
+        <div style="aspect-ratio: 9/16; border-radius:20px; overflow:hidden; box-shadow:var(--shadow); border:1px solid var(--border); background:var(--bg);">
+          <img src="campus-student.jpg" alt="Student portrait" class="photo" style="width:100%; height:100%;" />
+        </div>
+        <div style="aspect-ratio: 9/16; border-radius:20px; overflow:hidden; box-shadow:var(--shadow); border:1px solid var(--border); background:var(--bg);">
+          <img src="campus-grad.jpg" alt="Graduation" class="photo" style="width:100%; height:100%;" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Waitlist -->
+  <section id="waitlist" class="section">
+    <div class="container">
+      <div class="waitlist">
+        <div class="waitlist-text">
+          <img src="campus-group.jpg" alt="Students celebrating on campus" class="photo" style="width:100%; height:260px; object-fit:cover; margin-bottom:1.5rem;" />
+          <h2>Be the first on Bloc.</h2>
+          <p>Join the waitlist and we'll let you know the moment Bloc goes live at your school.</p>
+        </div>
+        <div class="waitlist-form">
+          <h2>Join the waitlist</h2>
+          <p>Enter your email and we'll notify you when you can download Bloc.</p>
+          <form id="waitlist-form">
+            <input type="email" id="waitlist-email" placeholder="you@school.edu" required />
+            <button type="submit">Join</button>
+          </form>
+          <p id="waitlist-msg" class="hidden"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container footer-grid">
+      <div class="footer-brand" style="display:flex; flex-direction:column; align-items:center; gap:0.5rem;">
+        <img src="Bloc_App_Icon (1).svg" alt="Bloc" class="logo-img" style="width:40px; height:40px;" />
+        <span class="wordmark" style="font-size:1.5rem;">Bloc</span>
+      </div>
+      <div class="footer-col">
+        <h4>Product</h4>
+        <ul>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#how-it-works">How it works</a></li>
+          <li><a href="#waitlist">Waitlist</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Download</h4>
+        <ul>
+          <li><a href="https://apps.apple.com" target="_blank" rel="noopener">App Store</a></li>
+          <li><a href="https://play.google.com" target="_blank" rel="noopener">Google Play</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>About Us</h4>
+        <ul>
+          <li><a href="#">Privacy</a></li>
+          <li><a href="#">Terms</a></li>
+          <li><a href="#">Contact</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; 2026 Bloc.</p>
+    </div>
+  </footer>
+
+  <script>
+    // Waitlist form handler
+    const form = document.getElementById('waitlist-form');
+    const emailInput = document.getElementById('waitlist-email');
+    const msg = document.getElementById('waitlist-msg');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = emailInput.value.trim();
+      if (!email) return;
+
+      const btn = form.querySelector('button');
+      const originalText = btn.textContent;
+      btn.textContent = 'Joining…';
+      btn.disabled = true;
+
+      // Simulate API call — replace with your actual endpoint
+      await new Promise(r => setTimeout(r, 1000));
+
+      btn.textContent = originalText;
+      btn.disabled = false;
+      form.reset();
+
+      msg.classList.remove('hidden');
+      msg.textContent = "You're on the list — we'll be in touch!";
+      msg.style.color = '#FFFFFF';
+
+      setTimeout(() => { msg.classList.add('hidden'); }, 5000);
+    });
+
+    // ----------------------------------------------------------------
+    // Theme toggle — Light, Dark, or System
+    // ----------------------------------------------------------------
+    (function () {
+      const THEME_KEY = 'bloc-theme';
+      const root = document.documentElement;
+      const toggle = document.getElementById('theme-toggle');
+      const icon = document.getElementById('theme-icon');
+      const label = document.getElementById('theme-label');
+
+      const modes = ['system', 'light', 'dark'];
+      const modeLabel = { system: 'System', light: 'Light', dark: 'Dark' };
+      const modeIcon = { system: '🌓', light: '☀️', dark: '🌙' };
+
+      let current = localStorage.getItem(THEME_KEY);
+      if (!modes.includes(current)) current = 'system';
+
+      function applyTheme(theme) {
+        current = theme;
+        if (theme === 'light') root.setAttribute('data-theme', 'light');
+        else if (theme === 'dark') root.setAttribute('data-theme', 'dark');
+        else root.removeAttribute('data-theme');
+
+        icon.textContent = modeIcon[theme];
+        label.textContent = modeLabel[theme];
+        toggle.setAttribute('aria-label', 'Color theme: ' + modeLabel[theme]);
+      }
+
+      applyTheme(current);
+
+      // Follow the OS preference while in system mode
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+        if (current === 'system') applyTheme('system');
+      });
+
+      toggle.addEventListener('click', function () {
+        var next = modes[(modes.indexOf(current) + 1) % modes.length];
+        try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+        applyTheme(next);
+      });
+    })();
+
+    // Mobile navigation toggle
+    (function () {
+      var btn = document.getElementById('nav-menu-btn');
+      var links = document.querySelector('.nav-links');
+      if (!btn || !links) return;
+
+      btn.addEventListener('click', function () {
+        var open = links.classList.toggle('open');
+        btn.setAttribute('aria-expanded', open);
+      });
+
+      // Close menu when a link is clicked
+      links.querySelectorAll('a').forEach(function (a) {
+        a.addEventListener('click', function () {
+          links.classList.remove('open');
+          btn.setAttribute('aria-expanded', 'false');
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
